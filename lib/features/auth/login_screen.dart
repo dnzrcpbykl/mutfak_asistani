@@ -11,6 +11,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:crypto/crypto.dart';
 import 'dart:convert';
 import 'dart:math';
+import 'privacy_policy_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -173,60 +174,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  // --- KVKK DİYALOG ---
-  void _showKvkkDialog() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).cardTheme.color,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.7,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        expand: false,
-        builder: (_, controller) => SingleChildScrollView(
-          controller: controller,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Center(
-                  child: Text("Aydınlatma Metni & Gizlilik",
-                      style: TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.bold))),
-              const SizedBox(height: 20),
-              const Text(
-                """
-1. VERİ SORUMLUSU
-Bu uygulama ("Mutfak Asistanı"), kişisel verilerinizi KVKK ve GDPR kapsamında korumayı taahhüt eder.
-
-2. İŞLENEN KİŞİSEL VERİLER
-- Kimlik Bilgileri: Ad, Soyad, Doğum Tarihi, Konum.
-- İletişim Bilgileri: E-posta adresi.
-- Kullanım Verileri: Kiler envanteri, fiş verileri.
-
-3. VERİ İŞLEME AMACI
-- Size kişiselleştirilmiş yemek tarifleri sunmak.
-- Bölgenizdeki market fiyatlarını analiz etmek.
-""",
-                style: TextStyle(height: 1.5),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text("Okudum, Anladım"),
-                ),
-              )
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   // --- ŞİFRE SIFIRLAMA ---
   void _showForgotPasswordDialog() {
@@ -724,13 +671,19 @@ Bu uygulama ("Mutfak Asistanı"), kişisel verilerinizi KVKK ve GDPR kapsamında
                     ),
                     Expanded(
                       child: GestureDetector(
-                        onTap: _showKvkkDialog,
+                        // ESKİSİ: onTap: _showKvkkDialog,
+                        // YENİSİ: Doğrudan yönlendirme
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (context) => const PrivacyPolicyScreen()),
+                          );
+                        },
                         child: RichText(
                           text: TextSpan(
                             text: "Kişisel verilerimin işlenmesine ilişkin ",
                             style: TextStyle(
-                                color: colorScheme.onSurface
-                                    .withAlpha((0.7 * 255).round()),
+                                color: colorScheme.onSurface.withAlpha((0.7 * 255).round()),
                                 fontSize: 12),
                             children: [
                               TextSpan(
@@ -741,8 +694,7 @@ Bu uygulama ("Mutfak Asistanı"), kişisel verilerinizi KVKK ve GDPR kapsamında
                                   decoration: TextDecoration.underline,
                                 ),
                               ),
-                              const TextSpan(
-                                  text: "'ni okudum ve kabul ediyorum."),
+                              const TextSpan(text: "'ni okudum ve kabul ediyorum."),
                             ],
                           ),
                         ),
