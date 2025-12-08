@@ -538,26 +538,39 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               // LOGO
               Container(
-                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: colorScheme.surface,
-                    border: Border.all(color: colorScheme.primary, width: 2),
-                    boxShadow: [
-                      BoxShadow(
-                          color:
-                              colorScheme.primary.withAlpha((0.3 * 255).round()),
-                          blurRadius: 20)
-                    ]),
-                child: Icon(Icons.smart_toy,
-                    size: 60, color: colorScheme.primary),
+                  // İkonun şekline uygun yuvarlatma
+                  borderRadius: BorderRadius.circular(30), 
+                  // Çerçeveyi kaldırdık, sadece ışık (gölge) var
+                  boxShadow: [
+                    BoxShadow(
+                      // Rengin opaklığını biraz artırdık (0.6) ki çerçevesiz de parlasın
+                      color: colorScheme.primary.withAlpha((0.6 * 255).round()), 
+                      blurRadius: 35, // Işığın yayılma alanı
+                      spreadRadius: -5, // Işığı merkeze biraz daha yakın tut
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  // Resmi de aynı oranda yuvarlatıyoruz
+                  borderRadius: BorderRadius.circular(30),
+                  child: Image.asset(
+                    "assets/icon.png",
+                    width: 130, // Logoyu biraz daha büyüttük, daha tok dursun
+                    height: 130,
+                    fit: BoxFit.cover,
+                  ),
+                ),
               ),
-              const SizedBox(height: 20),
+              
+              const SizedBox(height: 30),
 
-              Text("Mutfak Asistanı",
+              Text("Nevale", // <-- Mutfak Asistanı yerine Nevale yazdık
                   style: textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.bold,
+                      letterSpacing: 1.5, // Harf aralığını biraz açtık, daha modern durur
                       color: colorScheme.onSurface)),
+              
               Text(_isLogin ? "Tekrar Hoşgeldin Şef!" : "Aramıza Katıl",
                   style: TextStyle(color: colorScheme.secondary, fontSize: 16)),
 

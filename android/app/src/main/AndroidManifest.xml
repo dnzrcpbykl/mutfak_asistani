@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.example.mutfak_asistani">
+    package="com.deniz.nevale">
 
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -26,7 +26,7 @@
         </intent>
     </queries>
     <application
-        android:label="Mutfak Asistanı"
+        android:label="Nevale"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:allowBackup="false"

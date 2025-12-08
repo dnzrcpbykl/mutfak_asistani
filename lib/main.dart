@@ -68,7 +68,7 @@ class MutfakAsistaniApp extends StatelessWidget {
     final themeNotifier = Provider.of<ThemeNotifier>(context);
 
     return MaterialApp(
-      title: 'Mutfak Asistanı',
+      title: 'Nevale',
       debugShowCheckedModeBanner: false,
 
       

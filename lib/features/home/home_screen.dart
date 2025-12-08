@@ -69,7 +69,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           children: [
             Icon(Icons.kitchen, color: colorScheme.primary),
             const SizedBox(width: 8),
-            const Text("Mutfak Asistanı"),
+            const Text("Nevale"),
           ],
         ),
         automaticallyImplyLeading: false,

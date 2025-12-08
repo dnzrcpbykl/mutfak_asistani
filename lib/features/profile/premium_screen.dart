@@ -74,7 +74,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
 
   final String _privacyText = """
 1. VERİ GİZLİLİĞİ TAAHHÜDÜ
-Mutfak Asistanı olarak, kişisel verilerinizi KVKK ve GDPR kapsamında koruyoruz.
+Nevale olarak, kişisel verilerinizi KVKK ve GDPR kapsamında koruyoruz.
 
 2. ÖDEME BİLGİLERİ
 Ödeme işlemleri Apple App Store ve Google Play Store üzerinden güvenle yapılır. Biz kredi kartı bilginizi görmeyiz.

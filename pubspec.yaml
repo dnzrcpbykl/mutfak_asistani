@@ -1,5 +1,5 @@
 name: mutfak_asistani
-description: "A new Flutter project."
+description: "Yapay zeka destekli mutfak asistanı."
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -13,7 +13,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  firebase_core: ^2.28.0 # Versiyonları ekledim, seninkinde yoktu
+  firebase_core: ^2.28.0
   firebase_auth: ^4.18.0
   cloud_firestore: ^4.16.0
   provider: ^6.1.2
@@ -33,7 +33,7 @@ dependencies:
   url_launcher: ^6.2.5
   geolocator: ^10.1.0
   cloud_functions: ^4.7.6
-  flutter_image_compress: ^2.3.0  # Bu satırı ekleyin/kontrol edin
+  flutter_image_compress: ^2.3.0
   path_provider: ^2.1.5
   google_mobile_ads: ^6.0.0
   pdf: ^3.11.3
@@ -47,19 +47,22 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.0 # Lint versiyonunu güncelledim
+  flutter_lints: ^3.0.0
   flutter_launcher_icons: ^0.13.1
-  flutter_native_splash: ^2.3.10 # splash paketi
+  flutter_native_splash: ^2.3.10
+  rename: ^3.1.0
+  change_app_package_name: ^1.5.0
 
-# flutter_launcher_icons ve flutter_native_splash konfigürasyonları buraya
-# dev_dependencies bloğunun dışına, ama ana seviyeye geliyor.
-# Girintilemeler (boşluklar) ÇOK ÖNEMLİ!
+# --- KONFİGÜRASYONLAR (EN SOLA YASLI OLMALI) ---
+
+# 1. İkon Ayarları
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
   image_path: "assets/icon.png"
-  min_sdk_android: 21 
+  min_sdk_android: 21
 
+# 2. Splash (Açılış) Ekranı Ayarları
 flutter_native_splash:
   color: "#1A1A2E"
   image: assets/icon.png
@@ -67,9 +70,8 @@ flutter_native_splash:
   android_12:
     image: assets/icon.png
     color: "#1A1A2E"
-    icon_background_color: "#1A1A2E" 
-
-# Flutter'ın kendi konfigürasyon bloğu
+    icon_background_color: "#1A1A2E"
+# Flutter Ayarları
 flutter:
   uses-material-design: true
   assets:
