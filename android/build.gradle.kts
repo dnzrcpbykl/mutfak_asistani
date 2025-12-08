@@ -1,6 +1,7 @@
 // Bu import, kütüphanelerin ayarlarına doğrudan erişmemizi sağlar
 import com.android.build.gradle.BaseExtension 
 
+
 buildscript {
     repositories {
         google()

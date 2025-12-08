@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mutfak_asistani/features/auth/login_screen.dart';
 import 'package:mutfak_asistani/features/profile/profile_service.dart';
 import '../profile/subscription_settings_screen.dart';
+import '../auth/privacy_policy_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -118,6 +119,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
             leading: Icon(Icons.language),
             title: Text("Dil Seçeneği"),
             subtitle: Text("Türkçe"),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: const Text("Gizlilik Politikası"),
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            onTap: () {
+              // Doğrudan sayfaya yönlendiriyoruz (Link yok, browser yok)
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const PrivacyPolicyScreen()),
+              );
+            },
           ),
           const Divider(),
           const ListTile(
