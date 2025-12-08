@@ -14,18 +14,18 @@ class _LegalWarningScreenState extends State<LegalWarningScreen> {
   // YASAL METİN
   final String _legalText = """
 1. FERAGATNAME (SORUMLULUK REDDİ)
-Bu uygulama ("Mutfak Asistanı"), kullanıcıların market alışverişlerini planlamalarına yardımcı olmak amacıyla geliştirilmiş bir araçtır.
+Bu uygulama ("Nevale"), kullanıcıların market alışverişlerini planlamalarına yardımcı olmak amacıyla geliştirilmiş bir araçtır.
 
 2. FİYAT VERİLERİ HAKKINDA
 Uygulama içerisinde gösterilen ürün fiyatları, kullanıcılar tarafından taranan fişlerden elde edilen "Tahmini Veriler"dir. 
 - Bu fiyatlar anlık piyasa koşullarını yansıtmayabilir.
 - İlgili marketteki raf fiyatı ile uygulama fiyatı arasında farklılık olabilir.
-- Mutfak Asistanı, fiyatların kesin doğruluğunu garanti etmez. Alışveriş kararı verirken lütfen marketin güncel raf/etiket fiyatlarını esas alınız.
+- Nevale, fiyatların kesin doğruluğunu garanti etmez. Alışveriş kararı verirken lütfen marketin güncel raf/etiket fiyatlarını esas alınız.
 
 3. LOGO VE MARKA KULLANIMI
 Uygulama içerisinde gösterilen market logoları (BİM, A101, Şok, Migros vb.), ilgili şirketlerin tescilli markalarıdır.
 - Logolar, sadece "Adil Kullanım" (Fair Use) ve "Tanımlama" amacıyla, kullanıcının hangi fiyatın hangi markete ait olduğunu ayırt edebilmesi için kullanılmıştır.
-- Mutfak Asistanı uygulamasının bu markalarla herhangi bir ticari ortaklığı, sponsorluğu veya resmi bağı YOKTUR.
+- Nevale uygulamasının bu markalarla herhangi bir ticari ortaklığı, sponsorluğu veya resmi bağı YOKTUR.
 - Yönlendirme linkleri, kullanıcı kolaylığı sağlamak içindir.
 
 4. KABUL

@@ -34,7 +34,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                "Mutfak Asistanı - Gizlilik Politikası",
+                "Nevale - Gizlilik Politikası",
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
               SizedBox(height: 20),
@@ -43,7 +43,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 Son Güncelleme: 8 Aralık 2025
 
 1. Giriş
-Mutfak Asistanı ("Uygulama") olarak, gizliliğinize önem veriyoruz. Bu Gizlilik Politikası, uygulamamızı kullandığınızda verilerinizin nasıl toplandığını, kullanıldığını ve paylaşıldığını açıklar.
+Nevale ("Uygulama") olarak, gizliliğinize önem veriyoruz. Bu Gizlilik Politikası, uygulamamızı kullandığınızda verilerinizin nasıl toplandığını, kullanıldığını ve paylaşıldığını açıklar.
 
 2. Toplanan Veriler ve İzinler
 Uygulamamızın tam fonksiyonlu çalışabilmesi için aşağıdaki izinlere ve verilere ihtiyaç duyulmaktadır:

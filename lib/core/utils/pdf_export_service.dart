@@ -28,7 +28,7 @@ class PdfExportService {
               child: pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text("Mutfak Asistani", style: pw.TextStyle(font: font, fontSize: 24, fontWeight: pw.FontWeight.bold)),
+                  pw.Text("Nevale", style: pw.TextStyle(font: font, fontSize: 24, fontWeight: pw.FontWeight.bold)),
                   pw.Text("Alisveris Listesi", style: pw.TextStyle(font: font, fontSize: 18)),
                 ]
               )
@@ -70,7 +70,7 @@ class PdfExportService {
             pw.Divider(),
             pw.Align(
               alignment: pw.Alignment.centerRight,
-              child: pw.Text("Mutfak Asistani ile olusturulmustur.", style: pw.TextStyle(font: font, fontSize: 10, color: PdfColors.grey))
+              child: pw.Text("Nevale ile olusturulmustur.", style: pw.TextStyle(font: font, fontSize: 10, color: PdfColors.grey))
             )
           ];
         },
@@ -91,7 +91,7 @@ class PdfExportService {
           return [
             pw.Header(
               level: 0,
-              child: pw.Text("Mutfak Asistani - Ozel Tarif", style: pw.TextStyle(font: font, fontSize: 20, color: PdfColors.grey))
+              child: pw.Text("Nevale - Ozel Tarif", style: pw.TextStyle(font: font, fontSize: 20, color: PdfColors.grey))
             ),
             pw.SizedBox(height: 20),
             pw.Text(recipe.name, style: pw.TextStyle(font: font, fontSize: 26, fontWeight: pw.FontWeight.bold)),
@@ -132,7 +132,7 @@ class PdfExportService {
 
             pw.Spacer(),
             pw.Divider(),
-            pw.Center(child: pw.Text("Afiyet Olsun! - Mutfak Asistani", style: pw.TextStyle(font: font, fontSize: 12, color: PdfColors.grey))),
+            pw.Center(child: pw.Text("Afiyet Olsun! - Nevale", style: pw.TextStyle(font: font, fontSize: 12, color: PdfColors.grey))),
           ];
         },
       ),
