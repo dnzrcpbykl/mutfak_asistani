@@ -292,7 +292,7 @@ class _PantryTabState extends State<PantryTab> with AutomaticKeepAliveClientMixi
     // Reklam kartı tasarımı
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      height: 270, // Medium Rectangle + Padding boyutu
+      height: 285, // Medium Rectangle + Padding boyutu
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: Colors.white,
