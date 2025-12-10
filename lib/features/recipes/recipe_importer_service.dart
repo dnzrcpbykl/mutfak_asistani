@@ -16,18 +16,30 @@ class RecipeImporterService {
     return _firestore.collection('users').doc(user.uid).collection('suggestions');
   }
 
-  // 1. Önceki Şahsi Tarifleri Temizle
+  // 1. Önceki Şahsi Tarifleri Temizle (GÜVENLİ VERSİYON)
   Future<void> _clearOldRecipes() async {
     final collectionRef = _getUserRecipeCollection();
     if (collectionRef == null) return;
 
-    final snapshot = await collectionRef.get();
-    final batch = _firestore.batch();
-    for (var doc in snapshot.docs) {
-      batch.delete(doc.reference);
+    // Döngü ile parça parça sil (Batch limiti 500'dür)
+    while (true) {
+      // Sadece 400 tanesini getir (RAM dostu)
+      final snapshot = await collectionRef.limit(400).get();
+      
+      if (snapshot.docs.isEmpty) break; // Silinecek bir şey kalmadıysa çık
+
+      final batch = _firestore.batch();
+      for (var doc in snapshot.docs) {
+        batch.delete(doc.reference);
+      }
+      
+      await batch.commit();
+      debugPrint("🧹 Bir grup eski öneri temizlendi...");
+      
+      // İşlemciye nefes aldır (UI donmasın)
+      await Future.delayed(const Duration(milliseconds: 50));
     }
-    await batch.commit();
-    debugPrint("🧹 Kullanıcının eski önerileri temizlendi.");
+    debugPrint("✅ Tüm eski öneriler güvenli bir şekilde temizlendi.");
   }
 
   // 2. Kilerdeki Malzemelere Göre Tarif Üret

@@ -106,41 +106,54 @@ class MarketService {
     return totalCost;
   }
 
-  // --- 4. ARAMA MOTORU ---
+  // --- 4. OPTİMİZE EDİLMİŞ ARAMA MOTORU (RAM VE FATURA DOSTU) ---
   Future<List<Map<String, dynamic>>> searchProducts(String userQuery) async {
     if (userQuery.trim().isEmpty) return [];
+
+    // Kullanıcının girdiği kelimeyi normalize et (küçük harf vs.)
+    final String searchKey = _normalizeForSearch(userQuery);
+
+    // 🔥 KRİTİK DEĞİŞİKLİK: .get() yerine .where() kullanıyoruz.
+    // Bu sayede binlerce değil, sadece eşleşenleri çekeriz.
+    // Not: Bu sorgunun çalışması için Firestore'da 'normalizedTitle' alanı olmalı.
     
-    final cleanQuery = _normalizeForSearch(userQuery);
-    final snapshot = await _firestore.collection('market_prices').get();
+    QuerySnapshot snapshot;
+    
+    try {
+      // 1. Yöntem: Prefix Arama (Örn: "süt" yazınca "sütlaç", "sütlü" gelir)
+      snapshot = await _firestore.collection('market_prices')
+          .where('normalizedTitle', isGreaterThanOrEqualTo: searchKey)
+          .where('normalizedTitle', isLessThan: '${searchKey}z') 
+          .limit(50) // Sadece 20 tane getir (Fatura koruması)
+          .get();
+          
+    } catch (e) {
+      debugPrint("Sorgu hatası: $e");
+      return [];
+    }
     
     List<Map<String, dynamic>> results = [];
 
     for (var doc in snapshot.docs) {
-      final data = doc.data();
-      final title = data['title'] ?? '';
+      final data = doc.data() as Map<String, dynamic>;
+      // Veriyi formatla
+      List<dynamic> marketsRaw = data['markets'] ?? [];
+      double minPrice = 0.0;
       
-      int score = _calculateMatchScore(cleanQuery, title);
-
-      if (score > 0) {
-        List<dynamic> marketsRaw = data['markets'] ?? [];
-        double minPrice = 0.0;
-        if (marketsRaw.isNotEmpty) {
-          final prices = marketsRaw.map((m) => (m['price'] as num).toDouble()).toList();
-          prices.sort();
-          minPrice = prices.first;
-        }
-
-        results.add({
-          'title': title,
-          'imageUrl': data['imageUrl'] ?? '',
-          'markets': marketsRaw, 
-          'price': minPrice, 
-          'score': score, 
-        });
+      if (marketsRaw.isNotEmpty) {
+        final prices = marketsRaw.map((m) => (m['price'] as num).toDouble()).toList();
+        prices.sort();
+        minPrice = prices.first;
       }
+
+      results.add({
+        'title': data['title'],
+        'imageUrl': data['imageUrl'] ?? '',
+        'markets': marketsRaw, 
+        'price': minPrice, 
+      });
     }
     
-    results.sort((a, b) => b['score'].compareTo(a['score']));
     return results;
   }
 
@@ -222,6 +235,38 @@ class MarketService {
       }
     }
     return foundProducts;
+  }
+
+  // --- 6. AKILLI TOPLU FİYAT GETİRİCİ (BÜTÇE DOSTU) ---
+  // Bu fonksiyon tüm marketi indirmez. Sadece listedeki malzemeleri arar.
+  Future<List<MarketPrice>> getPricesForList(List<String> ingredients) async {
+    List<MarketPrice> combinedResults = [];
+    
+    // Aynı ürünü tekrar tekrar aramamak için Set kullanıyoruz
+    Set<String> uniqueIngredients = ingredients.map((e) => _cleanIngredientName(e)).toSet();
+
+    for (String ingredientName in uniqueIngredients) {
+      if (ingredientName.length < 2) continue; // Çok kısa isimleri arama
+
+      // Az önce optimize ettiğimiz arama fonksiyonunu kullanıyoruz!
+      // Bu fonksiyon zaten .limit(20) içerdiği için fatura dostudur.
+      List<Map<String, dynamic>> searchResults = await searchProducts(ingredientName);
+      
+      // Map'ten tekrar MarketPrice objesine çeviriyoruz (Hesaplama fonksiyonu bunu istiyor)
+      for (var result in searchResults) {
+        // Sonuçları listeye ekle (Aynı ürün birden fazla aramada gelebilir, sorun değil)
+        combinedResults.add(MarketPrice(
+          id: 'temp_id', // ID hesaplama için çok kritik değil
+          title: result['title'],
+          normalizedTitle: _normalizeForSearch(result['title']),
+          category: 'Genel', // Kategori hesaplamada kullanılmıyor
+          imageUrl: result['imageUrl'],
+          markets: (result['markets'] as List).map((m) => MarketInfo.fromJson(m)).toList(),
+        ));
+      }
+    }
+    
+    return combinedResults;
   }
 
   // --- YARDIMCILAR ---
