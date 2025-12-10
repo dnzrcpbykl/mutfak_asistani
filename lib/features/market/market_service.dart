@@ -166,43 +166,51 @@ class MarketService {
         .replaceAll('Ç', 'ç').toLowerCase();
   }
 
-  // --- 5. EKSİK MALZEMELER İÇİN EN UYGUN ÜRÜNLERİ GETİR (SABUNSUZ!) ---
+  // --- 5. EKSİK MALZEMELER İÇİN EN UYGUN ÜRÜNLERİ GETİR (KESİRLİ SAYI FİXLENDİ) ---
   List<MarketPrice> findMatchingProducts(List<String> missingIngredients, List<MarketPrice> allPrices) {
     
-    // 1. YASAKLI KATEGORİLER (Kesinlikle Yemek Değil)
+    // 1. YASAKLI KATEGORİLER
     final List<String> bannedCategories = [
       "Temizlik ve Kişisel Bakım Ürünleri",
       "Temizlik", "Kişisel Bakım", "Bebek Bezi ve Mendil", 
       "Kağıt Ürünleri", "Ev Gereçleri", "Kozmetik"
     ];
-
-    // 2. YASAKLI KELİMELER (Sıvı sabun vb.)
+    // 2. YASAKLI KELİMELER
     final List<String> bannedKeywords = [
       "sıvı sabun", "katı sabun", "duş jeli", "şampuan", "deterjan", 
       "yumuşatıcı", "krem", "bezi", "mendil", "temizleyici", 
       "bulaşık", "çamaşır", "parlatıcı", "yüzey", "jel"
     ];
-
     List<MarketPrice> foundProducts = [];
 
-    for (var rawIngredientName in missingIngredients) {
-      String searchKey = _cleanIngredientName(rawIngredientName); // Örn: "zeytinyağı"
+    // --- DÜZELTME: KESİRLİ SAYILARI (1/2) AYIRMA, SADECE KELİMELERİ (BAL/PEKMEZ) AYIR ---
+    List<String> processedList = [];
+    final fractionRegex = RegExp(r'\d\s*/\s*\d'); // Sayı/Sayı kontrolü (Örn: 1/2)
+
+    for (var raw in missingIngredients) {
+      // Eğer "/" var AMA bu bir kesirli sayı DEĞİLSE (Örn: Bal/Pekmez) -> Ayır
+      if (raw.contains('/') && !fractionRegex.hasMatch(raw)) {
+        processedList.addAll(raw.split('/'));
+      } else {
+        // Kesirli sayıysa (1/2) veya düz kelimeyse olduğu gibi ekle
+        processedList.add(raw);
+      }
+    }
+    // ----------------------------------------------------------------------------------
+
+    for (var rawIngredientName in processedList) { 
+      String searchKey = _cleanIngredientName(rawIngredientName);
+      // Örn: "zeytinyağı"
       String searchKeyLower = _toTrLowerCase(searchKey);
       
-      // "YAĞ" ARANIYORSA ÖZEL FİLTRE
       bool isOilSearch = searchKeyLower.contains("yag") || searchKeyLower.contains("yağ");
-
-      // Tüm ürünler içinde filtreleme yap
+      
       List<MarketPrice> candidates = allPrices.where((p) {
-        // A) Kategori Kontrolü
         if (bannedCategories.contains(p.category)) return false;
-        
         String titleLower = _toTrLowerCase(p.title);
 
-        // B) Yasaklı Kelime Kontrolü (Sabun var mı?)
         if (bannedKeywords.any((ban) => titleLower.contains(ban))) return false;
-
-        // C) Yağ Kontrolü (Peynir, Süt, Yoğurt içindeki yağı ele)
+        
         if (isOilSearch) {
            if (titleLower.contains("peynir") || 
                titleLower.contains("süt") || 
@@ -217,10 +225,8 @@ class MarketService {
         }
         return true;
       }).toList();
-
-      // Filtrelenmiş güvenli liste üzerinden en iyi eşleşmeyi bul
+      
       MarketPrice? bestProductMatch = _findBestProductWithScore(searchKey, candidates);
-
       if (bestProductMatch != null) {
         foundProducts.add(bestProductMatch);
       } else {
@@ -271,18 +277,20 @@ class MarketService {
 
   // --- YARDIMCILAR ---
 
-  // A) Temizleme Motoru (RecipeService ile benzer güçlü temizlik)
+  // A) Temizleme Motoru ("AM" SORUNU VE SIRALAMA HATASI DÜZELTİLDİ)
   String _cleanIngredientName(String raw) {
     String processed = raw.toLowerCase();
-    
     // Parantezleri sil
     processed = processed.replaceAll(RegExp(r'\(.*?\)', caseSensitive: false), '');
     
-    // Miktar ve Birimleri Sil
+    // --- DÜZELTME: REGEX SIRALAMASI KRİTİK! UZUNLAR ÖNCE GELMELİ ---
+    // "gram", "gr"den önce gelmeli. Yoksa "gr" silinir, geriye "am" kalır.
+    // Ayrıca kesirli sayıları (1/2) da baştan temizliyoruz.
     processed = processed.replaceFirst(
-      RegExp(r'^[\d\s\.,/-]+(gr|gram|kg|kilogram|lt|litre|ml|mililitre|adet|tane|kaşık|yemek kaşığı|çay kaşığı|tatlı kaşığı|bardak|su bardağı|çay bardağı|paket|kutu|kavanoz|demet|tutam|dilim|diş|baş|fincan|kahve fincanı)\s*', caseSensitive: false), 
+      RegExp(r'^[\d\s\.,/-]+(kilogram|gram|mililitre|litre|adet|tane|kaşık|yemek kaşığı|çay kaşığı|tatlı kaşığı|bardak|su bardağı|çay bardağı|paket|kutu|kavanoz|demet|tutam|dilim|diş|baş|fincan|kahve fincanı|kg|gr|lt|ml|l|g)\s*', caseSensitive: false), 
       ''
     );
+    // -------------------------------------------------------------
 
     // Boyut sıfatlarını sil 
     const List<String> adjectivesToRemove = [
@@ -290,9 +298,8 @@ class MarketService {
       'rendelenmiş', 'doğranmış', 'kıyılmış', 'dilimlenmiş', 'soyulmuş', 
       'küp küp', 'ince ince', 'yarım ay', 'piyazlık', 
       'taze', 'kuru', 'yaş', 'donuk', 'dondurulmuş', 
-      'organik', 'köy', 'yerli', 'ithal'
+      'organik', 'köy', 'yerli', 'ithal', 'isteğe bağlı', 'evde varsa'
     ];
-
     for (var adj in adjectivesToRemove) {
       processed = processed.replaceAll(adj, '');
     }
