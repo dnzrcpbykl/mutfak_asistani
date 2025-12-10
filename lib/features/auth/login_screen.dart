@@ -37,7 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
   // _dobController'ı kaldırdık, artık direkt değişken kullanıyoruz.
 
   DateTime? _selectedDate;
-  
+
   // Konum Verileri
   String? _selectedCountry;
   String? _selectedCity;
@@ -45,14 +45,100 @@ class _LoginScreenState extends State<LoginScreen> {
   // Örnek Veri Seti
   final Map<String, List<String>> _locationData = {
     "Türkiye": [
-      "İstanbul", "Ankara", "İzmir", "Adana", "Adıyaman", "Afyonkarahisar", "Ağrı", "Aksaray", "Amasya", "Antalya", "Ardahan", "Artvin", "Aydın", "Balıkesir", "Bartın", "Batman", "Bayburt", "Bilecik", "Bingöl", "Bitlis", "Bolu", "Burdur", "Bursa", "Çanakkale", "Çankırı", "Çorum", "Denizli", "Diyarbakır", "Düzce", "Edirne", "Elazığ", "Erzincan", "Erzurum", "Eskişehir", "Gaziantep", "Giresun", "Gümüşhane", "Hakkari", "Hatay", "Iğdır", "Isparta", "Kahramanmaraş", "Karabük", "Karaman", "Kars", "Kastamonu", "Kayseri", "Kırıkkale", "Kırklareli", "Kırşehir", "Kilis", "Kocaeli", "Konya", "Kütahya", "Malatya", "Manisa", "Mardin", "Mersin", "Muğla", "Muş", "Nevşehir", "Niğde", "Ordu", "Osmaniye", "Rize", "Sakarya", "Samsun", "Siirt", "Sinop", "Sivas", "Şanlıurfa", "Şırnak", "Tekirdağ", "Tokat", "Trabzon", "Tunceli", "Uşak", "Van", "Yalova", "Yozgat", "Zonguldak"
+      "İstanbul",
+      "Ankara",
+      "İzmir",
+      "Adana",
+      "Adıyaman",
+      "Afyonkarahisar",
+      "Ağrı",
+      "Aksaray",
+      "Amasya",
+      "Antalya",
+      "Ardahan",
+      "Artvin",
+      "Aydın",
+      "Balıkesir",
+      "Bartın",
+      "Batman",
+      "Bayburt",
+      "Bilecik",
+      "Bingöl",
+      "Bitlis",
+      "Bolu",
+      "Burdur",
+      "Bursa",
+      "Çanakkale",
+      "Çankırı",
+      "Çorum",
+      "Denizli",
+      "Diyarbakır",
+      "Düzce",
+      "Edirne",
+      "Elazığ",
+      "Erzincan",
+      "Erzurum",
+      "Eskişehir",
+      "Gaziantep",
+      "Giresun",
+      "Gümüşhane",
+      "Hakkari",
+      "Hatay",
+      "Iğdır",
+      "Isparta",
+      "Kahramanmaraş",
+      "Karabük",
+      "Karaman",
+      "Kars",
+      "Kastamonu",
+      "Kayseri",
+      "Kırıkkale",
+      "Kırklareli",
+      "Kırşehir",
+      "Kilis",
+      "Kocaeli",
+      "Konya",
+      "Kütahya",
+      "Malatya",
+      "Manisa",
+      "Mardin",
+      "Mersin",
+      "Muğla",
+      "Muş",
+      "Nevşehir",
+      "Niğde",
+      "Ordu",
+      "Osmaniye",
+      "Rize",
+      "Sakarya",
+      "Samsun",
+      "Siirt",
+      "Sinop",
+      "Sivas",
+      "Şanlıurfa",
+      "Şırnak",
+      "Tekirdağ",
+      "Tokat",
+      "Trabzon",
+      "Tunceli",
+      "Uşak",
+      "Van",
+      "Yalova",
+      "Yozgat",
+      "Zonguldak",
     ],
     "Almanya": ["Berlin", "Münih", "Hamburg", "Köln", "Frankfurt"],
-    "Amerika Birleşik Devletleri": ["New York", "Los Angeles", "Chicago", "Houston", "Miami"],
+    "Amerika Birleşik Devletleri": [
+      "New York",
+      "Los Angeles",
+      "Chicago",
+      "Houston",
+      "Miami",
+    ],
     "İngiltere": ["Londra", "Manchester", "Liverpool", "Birmingham"],
     "Fransa": ["Paris", "Lyon", "Marsilya", "Nice"],
     "Azerbaycan": ["Bakü", "Gence", "Sumgayıt"],
-    "Diğer": ["Diğer"]
+    "Diğer": ["Diğer"],
   };
 
   @override
@@ -75,9 +161,9 @@ class _LoginScreenState extends State<LoginScreen> {
       locale: const Locale('tr', 'TR'), // TÜRKÇE TAKVİM AYARI
       builder: (context, child) {
         return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: Theme.of(context).colorScheme,
-          ),
+          data: Theme.of(
+            context,
+          ).copyWith(colorScheme: Theme.of(context).colorScheme),
           child: child!,
         );
       },
@@ -91,13 +177,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
   // --- ARAMALI SEÇİM PENCERESİ ---
   void _showSearchableSelector(
-      String title, List<String> items, Function(String) onSelect) {
+    String title,
+    List<String> items,
+    Function(String) onSelect,
+  ) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).cardTheme.color,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (context) {
         return DraggableScrollableSheet(
           initialChildSize: 0.9,
@@ -109,8 +199,11 @@ class _LoginScreenState extends State<LoginScreen> {
             return StatefulBuilder(
               builder: (context, setModalState) {
                 final filteredItems = items
-                    .where((item) =>
-                        item.toLowerCase().contains(searchQuery.toLowerCase()))
+                    .where(
+                      (item) => item.toLowerCase().contains(
+                        searchQuery.toLowerCase(),
+                      ),
+                    )
                     .toList();
 
                 return Column(
@@ -120,12 +213,17 @@ class _LoginScreenState extends State<LoginScreen> {
                       height: 4,
                       margin: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
-                          color: Colors.grey[300],
-                          borderRadius: BorderRadius.circular(2)),
+                        color: Colors.grey[300],
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
-                    Text(title,
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold)),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -135,10 +233,12 @@ class _LoginScreenState extends State<LoginScreen> {
                           prefixIcon: const Icon(Icons.search),
                           filled: true,
                           border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none),
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 0),
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 0,
+                          ),
                         ),
                         onChanged: (val) {
                           setModalState(() {
@@ -174,7 +274,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-
   // --- ŞİFRE SIFIRLAMA ---
   void _showForgotPasswordDialog() {
     final resetEmailController = TextEditingController();
@@ -191,7 +290,8 @@ class _LoginScreenState extends State<LoginScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-                "E-posta adresinizi girin. Size sıfırlama bağlantısı göndereceğiz."),
+              "E-posta adresinizi girin. Size sıfırlama bağlantısı göndereceğiz.",
+            ),
             const SizedBox(height: 16),
             TextField(
               controller: resetEmailController,
@@ -214,19 +314,26 @@ class _LoginScreenState extends State<LoginScreen> {
               final email = resetEmailController.text.trim();
               if (email.isEmpty) return;
               try {
-                await FirebaseAuth.instance
-                    .sendPasswordResetEmail(email: email);
+                await FirebaseAuth.instance.sendPasswordResetEmail(
+                  email: email,
+                );
                 if (context.mounted) {
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
                       content: Text("Sıfırlama bağlantısı gönderildi!"),
-                      backgroundColor: Colors.green));
+                      backgroundColor: Colors.green,
+                    ),
+                  );
                 }
               } on FirebaseAuthException catch (e) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
                       content: Text(e.message ?? "Hata"),
-                      backgroundColor: Colors.red));
+                      backgroundColor: Colors.red,
+                    ),
+                  );
                 }
               }
             },
@@ -241,15 +348,16 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _signInWithGoogle() async {
     setState(() => _isLoading = true);
     try {
-      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
+      final GoogleSignIn googleSignIn = GoogleSignIn.instance;
+      // ignore: unnecessary_nullable_for_final_variable_declarations
+      final GoogleSignInAccount? googleUser = await googleSignIn.authenticate();
       if (googleUser == null) {
         setState(() => _isLoading = false);
         return;
       }
       final GoogleSignInAuthentication googleAuth =
-          await googleUser.authentication;
+          googleUser.authentication;
       final AuthCredential credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
       );
       await _handleSocialLogin(credential);
@@ -264,8 +372,9 @@ class _LoginScreenState extends State<LoginScreen> {
       final LoginResult result = await FacebookAuth.instance.login();
       if (result.status == LoginStatus.success) {
         final AccessToken accessToken = result.accessToken!;
-        final AuthCredential credential =
-            FacebookAuthProvider.credential(accessToken.tokenString);
+        final AuthCredential credential = FacebookAuthProvider.credential(
+          accessToken.tokenString,
+        );
         await _handleSocialLogin(credential);
       } else {
         setState(() => _isLoading = false);
@@ -285,12 +394,12 @@ class _LoginScreenState extends State<LoginScreen> {
       final sha256Nonce = sha256.convert(utf8.encode(rawNonce)).toString();
       final AuthorizationCredentialAppleID appleCredential =
           await SignInWithApple.getAppleIDCredential(
-        scopes: [
-          AppleIDAuthorizationScopes.email,
-          AppleIDAuthorizationScopes.fullName,
-        ],
-        nonce: sha256Nonce,
-      );
+            scopes: [
+              AppleIDAuthorizationScopes.email,
+              AppleIDAuthorizationScopes.fullName,
+            ],
+            nonce: sha256Nonce,
+          );
       final OAuthProvider oAuthProvider = OAuthProvider("apple.com");
       final AuthCredential credential = oAuthProvider.credential(
         idToken: appleCredential.identityToken,
@@ -305,8 +414,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _handleSocialLogin(AuthCredential credential) async {
     try {
-      final UserCredential userCredential =
-          await FirebaseAuth.instance.signInWithCredential(credential);
+      final UserCredential userCredential = await FirebaseAuth.instance
+          .signInWithCredential(credential);
       final user = userCredential.user;
 
       if (user != null) {
@@ -343,96 +452,106 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   // --- EKSİK BİLGİ DİYALOGU (SOSYAL GİRİŞ SONRASI) ---
-  Future<void> _showMissingInfoDialog(String userId,
-      {bool isNewUser = false}) async {
-    final cityController = TextEditingController(); 
+  Future<void> _showMissingInfoDialog(
+    String userId, {
+    bool isNewUser = false,
+  }) async {
+    final cityController = TextEditingController();
     DateTime? selectedBirthDate;
 
     await showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => StatefulBuilder(builder: (context, setDialogState) {
-        return AlertDialog(
-          title: const Text("Son Bir Adım Kaldı! 🚀"),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                  "Size en uygun tarifleri sunabilmemiz için bu bilgilere ihtiyacımız var."),
-              const SizedBox(height: 20),
-              TextField(
-                controller: cityController,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: "Yaşadığın Şehir",
-                  prefixIcon: Icon(Icons.location_city),
-                  border: OutlineInputBorder(),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text("Son Bir Adım Kaldı! 🚀"),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  "Size en uygun tarifleri sunabilmemiz için bu bilgilere ihtiyacımız var.",
                 ),
-              ),
-              const SizedBox(height: 16),
-              InkWell(
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: DateTime(1995),
-                    firstDate: DateTime(1950),
-                    lastDate: DateTime.now(),
-                    locale: const Locale('tr', 'TR'), // Türkçe Takvim
-                  );
-                  if (picked != null) {
-                    setDialogState(() => selectedBirthDate = picked);
-                  }
-                },
-                child: InputDecorator(
+                const SizedBox(height: 20),
+                TextField(
+                  controller: cityController,
+                  textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(
-                    labelText: "Doğum Tarihi",
-                    prefixIcon: Icon(Icons.calendar_today),
+                    labelText: "Yaşadığın Şehir",
+                    prefixIcon: Icon(Icons.location_city),
                     border: OutlineInputBorder(),
                   ),
-                  child: Text(
-                    selectedBirthDate == null
-                        ? "GG/AA/YYYY Seçiniz"
-                        : DateFormat('dd/MM/yyyy').format(selectedBirthDate!),
+                ),
+                const SizedBox(height: 16),
+                InkWell(
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: DateTime(1995),
+                      firstDate: DateTime(1950),
+                      lastDate: DateTime.now(),
+                      locale: const Locale('tr', 'TR'), // Türkçe Takvim
+                    );
+                    if (picked != null) {
+                      setDialogState(() => selectedBirthDate = picked);
+                    }
+                  },
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: "Doğum Tarihi",
+                      prefixIcon: Icon(Icons.calendar_today),
+                      border: OutlineInputBorder(),
+                    ),
+                    child: Text(
+                      selectedBirthDate == null
+                          ? "GG/AA/YYYY Seçiniz"
+                          : DateFormat('dd/MM/yyyy').format(selectedBirthDate!),
+                    ),
                   ),
                 ),
+              ],
+            ),
+            actions: [
+              ElevatedButton(
+                onPressed: () async {
+                  if (cityController.text.isNotEmpty &&
+                      selectedBirthDate != null) {
+                    await FirebaseFirestore.instance
+                        .collection('users')
+                        .doc(userId)
+                        .set({
+                          'city': cityController.text.trim(),
+                          'birthDate': Timestamp.fromDate(selectedBirthDate!),
+                          if (isNewUser) ...{
+                            'email': FirebaseAuth.instance.currentUser?.email,
+                            'name':
+                                FirebaseAuth
+                                    .instance
+                                    .currentUser
+                                    ?.displayName ??
+                                'İsimsiz Şef',
+                            'createdAt': FieldValue.serverTimestamp(),
+                            'kvkkAccepted': true,
+                          },
+                        }, SetOptions(merge: true));
+                    if (context.mounted) Navigator.pop(context);
+                  }
+                },
+                child: const Text("Tamamla ve Başla"),
               ),
             ],
-          ),
-          actions: [
-            ElevatedButton(
-              onPressed: () async {
-                if (cityController.text.isNotEmpty &&
-                    selectedBirthDate != null) {
-                  await FirebaseFirestore.instance
-                      .collection('users')
-                      .doc(userId)
-                      .set({
-                    'city': cityController.text.trim(),
-                    'birthDate': Timestamp.fromDate(selectedBirthDate!),
-                    if (isNewUser) ...{
-                      'email': FirebaseAuth.instance.currentUser?.email,
-                      'name': FirebaseAuth.instance.currentUser?.displayName ??
-                          'İsimsiz Şef',
-                      'createdAt': FieldValue.serverTimestamp(),
-                      'kvkkAccepted': true,
-                    }
-                  }, SetOptions(merge: true));
-                  if (context.mounted) Navigator.pop(context);
-                }
-              },
-              child: const Text("Tamamla ve Başla"),
-            )
-          ],
-        );
-      }),
+          );
+        },
+      ),
     );
   }
 
   void _showError(String msg) {
     if (!mounted) return;
     setState(() => _isLoading = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: Colors.red));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red));
   }
 
   String _generateNonce([int length = 32]) {
@@ -440,7 +559,9 @@ class _LoginScreenState extends State<LoginScreen> {
         '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
     final random = Random.secure();
     return List.generate(
-        length, (_) => charset[random.nextInt(charset.length)]).join();
+      length,
+      (_) => charset[random.nextInt(charset.length)],
+    ).join();
   }
 
   // --- E-POSTA İLE MANUEL KAYIT/GİRİŞ ---
@@ -460,7 +581,8 @@ class _LoginScreenState extends State<LoginScreen> {
           _selectedCountry == null ||
           _selectedCity == null) {
         setState(
-            () => _errorMessage = "Lütfen tüm alanları eksiksiz doldurun.");
+          () => _errorMessage = "Lütfen tüm alanları eksiksiz doldurun.",
+        );
         return;
       }
 
@@ -478,27 +600,27 @@ class _LoginScreenState extends State<LoginScreen> {
           password: _passwordController.text.trim(),
         );
       } else {
-        final userCredential =
-            await FirebaseAuth.instance.createUserWithEmailAndPassword(
-          email: _emailController.text.trim(),
-          password: _passwordController.text.trim(),
-        );
+        final userCredential = await FirebaseAuth.instance
+            .createUserWithEmailAndPassword(
+              email: _emailController.text.trim(),
+              password: _passwordController.text.trim(),
+            );
         if (userCredential.user != null) {
           await FirebaseFirestore.instance
               .collection('users')
               .doc(userCredential.user!.uid)
               .set({
-            'name': _nameController.text.trim(),
-            'surname': _surnameController.text.trim(),
-            'username': _usernameController.text.trim(),
-            'email': _emailController.text.trim(),
-            'birthDate': Timestamp.fromDate(_selectedDate!),
-            'country': _selectedCountry,
-            'city': _selectedCity,
-            'createdAt': FieldValue.serverTimestamp(),
-            'kvkkAccepted': true,
-            'kvkkAcceptedAt': FieldValue.serverTimestamp(),
-          });
+                'name': _nameController.text.trim(),
+                'surname': _surnameController.text.trim(),
+                'username': _usernameController.text.trim(),
+                'email': _emailController.text.trim(),
+                'birthDate': Timestamp.fromDate(_selectedDate!),
+                'country': _selectedCountry,
+                'city': _selectedCity,
+                'createdAt': FieldValue.serverTimestamp(),
+                'kvkkAccepted': true,
+                'kvkkAcceptedAt': FieldValue.serverTimestamp(),
+              });
         }
       }
 
@@ -528,332 +650,409 @@ class _LoginScreenState extends State<LoginScreen> {
     final textTheme = theme.textTheme;
 
     return Scaffold(
-        body: GestureDetector(
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // LOGO
-              Container(
-                decoration: BoxDecoration(
-                  // İkonun şekline uygun yuvarlatma
-                  borderRadius: BorderRadius.circular(30), 
-                  // Çerçeveyi kaldırdık, sadece ışık (gölge) var
-                  boxShadow: [
-                    BoxShadow(
-                      // Rengin opaklığını biraz artırdık (0.6) ki çerçevesiz de parlasın
-                      color: colorScheme.primary.withAlpha((0.6 * 255).round()), 
-                      blurRadius: 35, // Işığın yayılma alanı
-                      spreadRadius: -5, // Işığı merkeze biraz daha yakın tut
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // LOGO
+                Container(
+                  decoration: BoxDecoration(
+                    // İkonun şekline uygun yuvarlatma
+                    borderRadius: BorderRadius.circular(30),
+                    // Çerçeveyi kaldırdık, sadece ışık (gölge) var
+                    boxShadow: [
+                      BoxShadow(
+                        // Rengin opaklığını biraz artırdık (0.6) ki çerçevesiz de parlasın
+                        color: colorScheme.primary.withAlpha(
+                          (0.6 * 255).round(),
+                        ),
+                        blurRadius: 35, // Işığın yayılma alanı
+                        spreadRadius: -5, // Işığı merkeze biraz daha yakın tut
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    // Resmi de aynı oranda yuvarlatıyoruz
+                    borderRadius: BorderRadius.circular(30),
+                    child: Image.asset(
+                      "assets/icon.png",
+                      width: 130, // Logoyu biraz daha büyüttük, daha tok dursun
+                      height: 130,
+                      fit: BoxFit.cover,
                     ),
-                  ],
-                ),
-                child: ClipRRect(
-                  // Resmi de aynı oranda yuvarlatıyoruz
-                  borderRadius: BorderRadius.circular(30),
-                  child: Image.asset(
-                    "assets/icon.png",
-                    width: 130, // Logoyu biraz daha büyüttük, daha tok dursun
-                    height: 130,
-                    fit: BoxFit.cover,
                   ),
                 ),
-              ),
-              
-              const SizedBox(height: 30),
 
-              Text("Nevale", // <-- Mutfak Asistanı yerine Nevale yazdık
+                const SizedBox(height: 30),
+
+                Text(
+                  "Nevale", // <-- Mutfak Asistanı yerine Nevale yazdık
                   style: textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.5, // Harf aralığını biraz açtık, daha modern durur
-                      color: colorScheme.onSurface)),
-              
-              Text(_isLogin ? "Tekrar Hoşgeldin Şef!" : "Aramıza Katıl",
-                  style: TextStyle(color: colorScheme.secondary, fontSize: 16)),
-
-              const SizedBox(height: 30),
-
-              // --- MANUEL FORM ALANLARI ---
-              if (!_isLogin) ...[
-                Row(
-                  children: [
-                    Expanded(
-                        child: _buildTextField(
-                            "İsim", Icons.person, _nameController)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: _buildTextField("Soyisim", Icons.person_outline,
-                            _surnameController)),
-                  ],
+                    fontWeight: FontWeight.bold,
+                    letterSpacing:
+                        1.5, // Harf aralığını biraz açtık, daha modern durur
+                    color: colorScheme.onSurface,
+                  ),
                 ),
-                const SizedBox(height: 16),
-                _buildTextField("Kullanıcı Adı", Icons.alternate_email,
-                    _usernameController),
-                const SizedBox(height: 16),
 
-                // -- ÜLKE & ŞEHİR SEÇİMİ --
-                Row(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => _showSearchableSelector(
-                            "Ülke Seç", _locationData.keys.toList(), (val) {
-                          setState(() {
-                            _selectedCountry = val;
-                            _selectedCity = null;
-                          });
-                        }),
-                        child: _buildSelectorDecoration(
-                            _selectedCountry ?? "Ülke", Icons.public),
+                Text(
+                  _isLogin ? "Tekrar Hoşgeldin Şef!" : "Aramıza Katıl",
+                  style: TextStyle(color: colorScheme.secondary, fontSize: 16),
+                ),
+
+                const SizedBox(height: 30),
+
+                // --- MANUEL FORM ALANLARI ---
+                if (!_isLogin) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildTextField(
+                          "İsim",
+                          Icons.person,
+                          _nameController,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          if (_selectedCountry == null) {
-                            ScaffoldMessenger.of(context).showSnackBar(
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _buildTextField(
+                          "Soyisim",
+                          Icons.person_outline,
+                          _surnameController,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    "Kullanıcı Adı",
+                    Icons.alternate_email,
+                    _usernameController,
+                  ),
+                  const SizedBox(height: 16),
+
+                  // -- ÜLKE & ŞEHİR SEÇİMİ --
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => _showSearchableSelector(
+                            "Ülke Seç",
+                            _locationData.keys.toList(),
+                            (val) {
+                              setState(() {
+                                _selectedCountry = val;
+                                _selectedCity = null;
+                              });
+                            },
+                          ),
+                          child: _buildSelectorDecoration(
+                            _selectedCountry ?? "Ülke",
+                            Icons.public,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () {
+                            if (_selectedCountry == null) {
+                              ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                    content: Text("Önce ülke seçmelisin.")));
-                            return;
-                          }
-                          _showSearchableSelector(
+                                  content: Text("Önce ülke seçmelisin."),
+                                ),
+                              );
+                              return;
+                            }
+                            _showSearchableSelector(
                               "Şehir Seç",
                               _locationData[_selectedCountry] ?? [],
-                              (val) => setState(() => _selectedCity = val));
-                        },
-                        child: _buildSelectorDecoration(
-                            _selectedCity ?? "Şehir", Icons.location_city),
+                              (val) => setState(() => _selectedCity = val),
+                            );
+                          },
+                          child: _buildSelectorDecoration(
+                            _selectedCity ?? "Şehir",
+                            Icons.location_city,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // -- DOĞUM TARİHİ (YENİ BASİT GÖRÜNÜM) --
-                GestureDetector(
-                  onTap: () => _selectDate(context),
-                  child: _buildSelectorDecoration(
-                    _selectedDate == null 
-                      ? "Doğum Tarihi" 
-                      : DateFormat('dd/MM/yyyy').format(_selectedDate!), 
-                    Icons.calendar_today
+                    ],
                   ),
-                ),
-                const SizedBox(height: 16),
-              ],
+                  const SizedBox(height: 16),
 
-              _buildTextField("E-posta Adresi", Icons.email_outlined,
+                  // -- DOĞUM TARİHİ (YENİ BASİT GÖRÜNÜM) --
+                  GestureDetector(
+                    onTap: () => _selectDate(context),
+                    child: _buildSelectorDecoration(
+                      _selectedDate == null
+                          ? "Doğum Tarihi"
+                          : DateFormat('dd/MM/yyyy').format(_selectedDate!),
+                      Icons.calendar_today,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
+                _buildTextField(
+                  "E-posta Adresi",
+                  Icons.email_outlined,
                   _emailController,
-                  keyboardType: TextInputType.emailAddress),
-              const SizedBox(height: 16),
-              _buildTextField(
-                  "Şifre", Icons.lock_outline, _passwordController,
-                  isObscure: true),
-
-              // Şifremi Unuttum
-              if (_isLogin)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: _showForgotPasswordDialog,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 0, vertical: 4),
-                      foregroundColor: colorScheme.secondary,
-                    ),
-                    child: const Text("Şifremi Unuttum?",
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.bold)),
-                  ),
+                  keyboardType: TextInputType.emailAddress,
+                ),
+                const SizedBox(height: 16),
+                _buildTextField(
+                  "Şifre",
+                  Icons.lock_outline,
+                  _passwordController,
+                  isObscure: true,
                 ),
 
-              // KVKK
-              if (!_isLogin) ...[
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Checkbox(
-                      value: _isKvkkAccepted,
-                      activeColor: colorScheme.primary,
-                      onChanged: (val) =>
-                          setState(() => _isKvkkAccepted = val ?? false),
-                    ),
-                    Expanded(
-                      child: GestureDetector(
-                        // ESKİSİ: onTap: _showKvkkDialog,
-                        // YENİSİ: Doğrudan yönlendirme
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const PrivacyPolicyScreen()),
-                          );
-                        },
-                        child: RichText(
-                          text: TextSpan(
-                            text: "Kişisel verilerimin işlenmesine ilişkin ",
-                            style: TextStyle(
-                                color: colorScheme.onSurface.withAlpha((0.7 * 255).round()),
-                                fontSize: 12),
-                            children: [
-                              TextSpan(
-                                text: "Aydınlatma Metni",
-                                style: TextStyle(
-                                  color: colorScheme.primary,
-                                  fontWeight: FontWeight.bold,
-                                  decoration: TextDecoration.underline,
-                                ),
-                              ),
-                              const TextSpan(text: "'ni okudum ve kabul ediyorum."),
-                            ],
-                          ),
+                // Şifremi Unuttum
+                if (_isLogin)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _showForgotPasswordDialog,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 0,
+                          vertical: 4,
+                        ),
+                        foregroundColor: colorScheme.secondary,
+                      ),
+                      child: const Text(
+                        "Şifremi Unuttum?",
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ],
+                  ),
 
-              const SizedBox(height: 30),
-
-              // Giriş Butonu
-              _isLoading
-                  ? CircularProgressIndicator(color: colorScheme.primary)
-                  : Column(
-                      children: [
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: _submitForm,
-                            child: Text(
-                              _isLogin ? "Giriş Yap" : "Kayıt Ol",
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ),
-
-                        if (_errorMessage != null) ...[
-                          const SizedBox(height: 16),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                                vertical: 12, horizontal: 16),
-                            decoration: BoxDecoration(
-                              color: colorScheme.error
-                                  .withAlpha((0.1 * 255).round()),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                  color: colorScheme.error
-                                      .withAlpha((0.5 * 255).round())),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.error_outline,
-                                    color: colorScheme.error),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    _errorMessage!,
-                                    style: TextStyle(
-                                        color: colorScheme.error,
-                                        fontWeight: FontWeight.w500),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-
-                        const SizedBox(height: 20),
-
-                        // Sosyal Giriş
-                        Row(
-                          children: [
-                            Expanded(
-                                child: Divider(color: Colors.grey.shade400)),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 10),
-                              child: Text("veya şununla bağlan",
-                                  style: TextStyle(
-                                      color: Colors.grey.shade600,
-                                      fontSize: 12)),
-                            ),
-                            Expanded(
-                                child: Divider(color: Colors.grey.shade400)),
-                          ],
-                        ),
-
-                        const SizedBox(height: 20),
-
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            _socialButton(Icons.g_mobiledata, Colors.red,
-                                _signInWithGoogle),
-                            _socialButton(Icons.facebook, Colors.blue.shade800,
-                                _signInWithFacebook),
-                            _socialButton(
-                                Icons.apple, Colors.black, _signInWithApple),
-                          ],
-                        ),
-
-                        const SizedBox(height: 20),
-
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _isLogin = !_isLogin;
-                              _errorMessage = null;
-                              _isKvkkAccepted = false;
-                            });
+                // KVKK
+                if (!_isLogin) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Checkbox(
+                        value: _isKvkkAccepted,
+                        activeColor: colorScheme.primary,
+                        onChanged: (val) =>
+                            setState(() => _isKvkkAccepted = val ?? false),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          // ESKİSİ: onTap: _showKvkkDialog,
+                          // YENİSİ: Doğrudan yönlendirme
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const PrivacyPolicyScreen(),
+                              ),
+                            );
                           },
                           child: RichText(
                             text: TextSpan(
-                              text: _isLogin
-                                  ? "Hesabın yok mu? "
-                                  : "Zaten hesabın var mı? ",
+                              text: "Kişisel verilerimin işlenmesine ilişkin ",
                               style: TextStyle(
-                                  color: colorScheme.onSurface
-                                      .withAlpha((0.7 * 255).round())),
+                                color: colorScheme.onSurface.withAlpha(
+                                  (0.7 * 255).round(),
+                                ),
+                                fontSize: 12,
+                              ),
                               children: [
                                 TextSpan(
-                                  text: _isLogin ? "Kayıt Ol" : "Giriş Yap",
+                                  text: "Aydınlatma Metni",
                                   style: TextStyle(
                                     color: colorScheme.primary,
                                     fontWeight: FontWeight.bold,
+                                    decoration: TextDecoration.underline,
                                   ),
+                                ),
+                                const TextSpan(
+                                  text: "'ni okudum ve kabul ediyorum.",
                                 ),
                               ],
                             ),
                           ),
                         ),
-                      ],
-                    ),
-              SizedBox(height: MediaQuery.of(context).padding.bottom + 20),
-            ],
+                      ),
+                    ],
+                  ),
+                ],
+
+                const SizedBox(height: 30),
+
+                // Giriş Butonu
+                _isLoading
+                    ? CircularProgressIndicator(color: colorScheme.primary)
+                    : Column(
+                        children: [
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              onPressed: _submitForm,
+                              child: Text(
+                                _isLogin ? "Giriş Yap" : "Kayıt Ol",
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          if (_errorMessage != null) ...[
+                            const SizedBox(height: 16),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                                horizontal: 16,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colorScheme.error.withAlpha(
+                                  (0.1 * 255).round(),
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: colorScheme.error.withAlpha(
+                                    (0.5 * 255).round(),
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.error_outline,
+                                    color: colorScheme.error,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      _errorMessage!,
+                                      style: TextStyle(
+                                        color: colorScheme.error,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+
+                          const SizedBox(height: 20),
+
+                          // Sosyal Giriş
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Divider(color: Colors.grey.shade400),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                child: Text(
+                                  "veya şununla bağlan",
+                                  style: TextStyle(
+                                    color: Colors.grey.shade600,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Divider(color: Colors.grey.shade400),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 20),
+
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              _socialButton(
+                                Icons.g_mobiledata,
+                                Colors.red,
+                                _signInWithGoogle,
+                              ),
+                              _socialButton(
+                                Icons.facebook,
+                                Colors.blue.shade800,
+                                _signInWithFacebook,
+                              ),
+                              _socialButton(
+                                Icons.apple,
+                                Colors.black,
+                                _signInWithApple,
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 20),
+
+                          TextButton(
+                            onPressed: () {
+                              setState(() {
+                                _isLogin = !_isLogin;
+                                _errorMessage = null;
+                                _isKvkkAccepted = false;
+                              });
+                            },
+                            child: RichText(
+                              text: TextSpan(
+                                text: _isLogin
+                                    ? "Hesabın yok mu? "
+                                    : "Zaten hesabın var mı? ",
+                                style: TextStyle(
+                                  color: colorScheme.onSurface.withAlpha(
+                                    (0.7 * 255).round(),
+                                  ),
+                                ),
+                                children: [
+                                  TextSpan(
+                                    text: _isLogin ? "Kayıt Ol" : "Giriş Yap",
+                                    style: TextStyle(
+                                      color: colorScheme.primary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                SizedBox(height: MediaQuery.of(context).padding.bottom + 20),
+              ],
+            ),
           ),
         ),
       ),
-    ));
+    );
   }
 
   Widget _buildTextField(
-      String label, IconData icon, TextEditingController controller,
-      {bool isObscure = false, TextInputType? keyboardType}) {
+    String label,
+    IconData icon,
+    TextEditingController controller, {
+    bool isObscure = false,
+    TextInputType? keyboardType,
+  }) {
     return TextField(
       controller: controller,
       obscureText: isObscure,
       keyboardType: keyboardType,
       style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon),
-      ),
+      decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
     );
   }
 
@@ -873,9 +1072,11 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Text(
               text,
               style: TextStyle(
-                  color: text == "Ülke" || text == "Şehir" || text == "Doğum Tarihi"
-                      ? Colors.grey[700]
-                      : Theme.of(context).colorScheme.onSurface),
+                color:
+                    text == "Ülke" || text == "Şehir" || text == "Doğum Tarihi"
+                    ? Colors.grey[700]
+                    : Theme.of(context).colorScheme.onSurface,
+              ),
               overflow: TextOverflow.ellipsis,
             ),
           ),

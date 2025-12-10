@@ -51,17 +51,20 @@
 		<string>Size en yakın market fiyatlarını karşılaştırmak ve bölgenize özel hava durumuna göre yemek tarifi önermek için konumunuza ihtiyacımız var.</string>
 		<key>NSLocationAlwaysUsageDescription</key>
 		<string>Size en yakın market fiyatlarını karşılaştırmak ve bölgenize özel hava durumuna göre yemek tarifi önermek için konumunuza ihtiyacımız var.</string>
-
 		<key>NSCameraUsageDescription</key>
 		<string>Market fişlerini tarayarak kilerinize ürün ekleyebilmeniz için kameraya erişim izni gereklidir.</string>
-
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Galerinizdeki fiş fotoğraflarını tarayıp ürünleri ekleyebilmeniz için galeri erişimi gereklidir.</string>
-
 		<key>NSUserTrackingUsageDescription</key>
 		<string>Size ilgi alanlarınıza uygun kişiselleştirilmiş reklamlar gösterebilmek için izniniz gereklidir.</string>
 		<key>UIViewControllerBasedStatusBarAppearance</key>
 		<false/>
+
+		<!-- Google Sign-In -->
+		<key>GIDClientID</key>
+		<string>855422447946-7dql4v2cubo48nrduqv2tsf8krugc8o0.apps.googleusercontent.com</string>
+
+		<!-- URL Schemes (Google + Facebook) -->
 		<key>CFBundleURLTypes</key>
 		<array>
 			<dict>
@@ -72,26 +75,33 @@
 					<string>com.googleusercontent.apps.855422447946-7dql4v2cubo48nrduqv2tsf8krugc8o0</string>
 				</array>
 			</dict>
-		</array>		
-		<key>CFBundleURLTypes</key>
-    <array>
-      <dict>
-      <key>CFBundleURLSchemes</key>
-      <array>
-        <string>1265704215428950</string>
-      </array>
-      </dict>
-    </array>
-    <key>FacebookAppID</key>
-    <string>1265704215428950</string>
-    <key>FacebookClientToken</key>
-    <string>5e67600bd579a355febdfc9733390e97</string>
-    <key>FacebookDisplayName</key>
-    <string>Nevale</string>
-    <key>LSApplicationQueriesSchemes</key>
-    <array>
-      <string>fbapi</string>
-      <string>fb-messenger-share-api</string>
-    </array>
+			<dict>
+				<key>CFBundleTypeRole</key>
+				<string>Editor</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>fb1265704215428950</string>
+				</array>
+			</dict>
+		</array>
+
+		<!-- Facebook -->
+		<key>FacebookAppID</key>
+		<string>1265704215428950</string>
+		<key>FacebookClientToken</key>
+		<string>5e67600bd579a355febdfc9733390e97</string>
+		<key>FacebookDisplayName</key>
+		<string>Nevale</string>
+		<key>LSApplicationQueriesSchemes</key>
+		<array>
+			<string>fbapi</string>
+			<string>fb-messenger-share-api</string>
+			<string>fbauth</string>
+			<string>fbshareextension</string>
+		</array>
+
+		<!-- AdMob -->
+		<key>GADApplicationIdentifier</key>
+		<string>ca-app-pub-3940256099942544~1458002511</string>
 	</dict>
 </plist>

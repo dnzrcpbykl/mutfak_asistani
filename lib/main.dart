@@ -4,7 +4,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart'; // Güvenlik için eklemenizi önermiştim
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'features/recipes/recipe_provider.dart';
+import 'firebase_options.dart';
 
 import 'features/auth/login_screen.dart';
 import 'features/home/main_layout.dart';
@@ -18,7 +20,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  MobileAds.instance.initialize();
       FirebaseFirestore.instance.settings = const Settings(
       persistenceEnabled: true, // Verileri diskte tut
       cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED, // Hafıza dolana kadar sakla
