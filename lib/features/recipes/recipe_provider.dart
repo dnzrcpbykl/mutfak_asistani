@@ -67,8 +67,29 @@ class RecipeProvider extends ChangeNotifier {
       // 2. ADIM: Fiyatları Arka Planda Kontrol Et (Cache Mantığı)
       // Eğer son 1 saat içinde fiyat çektiysek tekrar çekme.
       if (forceRefresh || _shouldFetchPrices()) {
-        debugPrint("🌍 Market fiyatları sunucudan güncelleniyor...");
-        _allPrices = await _marketService.getAllPrices();
+          debugPrint("🌍 Market fiyatları sunucudan güncelleniyor...");
+                // 1. Önce tarifleri oluştur/getir
+              await _recipeService.getRecipes(); 
+              // ... (Tarif üretim kodları) ...
+
+              // 2. Sadece üretilen tariflerdeki "Eksik Malzemeleri" topla
+              Set<String> missingIngredientsToSearch = {};
+
+              for (var recipe in _recommendations) { 
+                // missingIngredients listesi recommendation objesinin içinde vardır
+                List<String> missing = recipe['missingIngredients']; 
+                missingIngredientsToSearch.addAll(missing);
+              }
+
+              // 3. SADECE bu eksik malzemelerin fiyatlarını çek (Akıllı Yöntem)
+              if (missingIngredientsToSearch.isNotEmpty) {
+                // .toList() ile Set'i Listeye çevirip gönderiyoruz
+                _allPrices = await _marketService.getPricesForList(missingIngredientsToSearch.toList());
+              } else {
+                _allPrices = [];
+              }
+
+              notifyListeners();
         _lastPriceFetchTime = DateTime.now();
         
         // Fiyatlar geldikten sonra listeyi tekrar hesapla (Maliyetler görünsün diye)

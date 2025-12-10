@@ -41,11 +41,15 @@ class RecipeService {
   Future<List<Recipe>> getRecipes() async {
     final user = _auth.currentUser;
     if (user == null) return [];
+    
     final snapshot = await _firestore
         .collection('users')
         .doc(user.uid)
         .collection('suggestions')
+        .orderBy('createdAt', descending: true) // En yeniler en üstte
+        .limit(20) // <-- SADECE SON 20 TARİFİ ÇEK (Çökme önleyici)
         .get();
+        
     return snapshot.docs.map((doc) => Recipe.fromFirestore(doc)).toList();
   }
 

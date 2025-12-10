@@ -467,13 +467,6 @@ class _ProductSearchSheetState extends State<ProductSearchSheet> {
   bool _isSearching = false;
   Timer? _debounce;
 
-  String _normalizeForSmartSearch(String text) {
-    return text.toLowerCase()
-        .replaceAll('İ', 'i').replaceAll('I', 'ı').replaceAll('ı', 'i')
-        .replaceAll('ğ', 'g').replaceAll('ü', 'u').replaceAll('ş', 's')
-        .replaceAll('ö', 'o').replaceAll('ç', 'c')
-        .replaceAll(' ', '').replaceAll('-', '').trim();
-  }
 
   void _onSearchChanged(String query) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
@@ -483,48 +476,21 @@ class _ProductSearchSheetState extends State<ProductSearchSheet> {
   }
 
   Future<void> _performSearch(String query) async {
+    // 1. Boşsa işlem yapma
     if (query.trim().isEmpty) return;
+    
+    // 2. Yükleniyor işaretini aç
     setState(() => _isSearching = true);
 
     try {
-      final allPrices = await _marketService.getAllPrices(); 
-      final searchKey = _normalizeForSmartSearch(query);
+      // 3. DOĞRU YÖNTEM: Sadece ilgili ürünleri servisten iste
+      // (MarketService içindeki yeni searchProducts fonksiyonunu kullanıyoruz)
+      final results = await _marketService.searchProducts(query);
 
-      final filtered = allPrices.where((marketItem) {
-        final normalizedItemTitle = _normalizeForSmartSearch(marketItem.title); 
-        return normalizedItemTitle.contains(searchKey);
-      }).toList();
-
-      final uniqueResults = <String, Map<String, dynamic>>{};
-      
-      for (var product in filtered) {
-        final title = product.title;
-        if (!uniqueResults.containsKey(title)) {
-          final marketList = product.markets.map((m) => {
-            'marketName': m.marketName,
-            'price': m.price,
-            'unitPriceText': m.unitPriceText
-          }).toList();
-
-          double minPrice = 0;
-          if (marketList.isNotEmpty) {
-             final prices = marketList.map((m) => (m['price'] as num).toDouble()).toList();
-             prices.sort();
-             minPrice = prices.first;
-          }
-
-          uniqueResults[title] = {
-            'title': title,
-            'imageUrl': product.imageUrl,
-            'markets': marketList, 
-            'price': minPrice,
-          };
-        }
-      }
-
+      // 4. Sonuçları ekrana bas
       if (mounted) {
         setState(() {
-          _searchResults = uniqueResults.values.toList();
+          _searchResults = results; 
           _isSearching = false;
         });
       }

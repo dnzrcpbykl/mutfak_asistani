@@ -28,10 +28,11 @@
     <application
         android:label="Nevale"
         android:name="${applicationName}"
-        android:icon="@mipmap/launcher_icon"
+        android:icon="@mipmap/launcher_icon"        
         android:allowBackup="false"
         android:fullBackupContent="false"
-        android:theme="@style/LaunchTheme">
+        android:theme="@style/LaunchTheme"
+        android:largeHeap="true">
         
         <activity
             android:name=".MainActivity"
