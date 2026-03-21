@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // === KULLANICI PROFİLLERİ ===
+    // Her kullanıcı yalnızca kendi profilini okuyup yazabilir.
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // Alt koleksiyonlar (pantry, shopping_list, saved_recipes, vb.)
+      // de aynı kurala tabidir.
+      match /{subcollection}/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // === HANELER (HOUSEHOLDS) ===
+    // Bir haneyi yalnızca o hanenin üyeleri okuyabilir.
+    // Yazma: Yalnızca hanenin sahibi (ownerId) yapabilir.
+    // Oluşturma: Giriş yapmış herhangi bir kullanıcı yeni hane oluşturabilir.
+    match /households/{householdId} {
+      allow read: if request.auth != null
+                  && request.auth.uid in resource.data.members;
+
+      allow create: if request.auth != null
+                    && request.auth.uid == request.resource.data.ownerId;
+
+      allow update: if request.auth != null
+                    && (
+                      // Üye listeye kendini ekleyebilir / çıkarabilir (katılma / ayrılma)
+                      request.auth.uid in resource.data.members
+                      ||
+                      // Sahibi her şeyi güncelleyebilir
+                      request.auth.uid == resource.data.ownerId
+                    );
+
+      allow delete: if request.auth != null
+                    && request.auth.uid == resource.data.ownerId;
+
+      // Alt koleksiyonlar (pantry, shopping_list)
+      match /{subcollection}/{docId} {
+        allow read, write: if request.auth != null
+                           && request.auth.uid in get(/databases/$(database)/documents/households/$(householdId)).data.members;
+      }
+    }
+
+    // Diğer tüm koleksiyonlara erişimi varsayılan olarak kapat
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

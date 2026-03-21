@@ -65,13 +65,13 @@ class _SubscriptionSettingsScreenState extends State<SubscriptionSettingsScreen>
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
             onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
               Navigator.pop(context);
               setState(() => _isLoading = true);
               await _profileService.cancelSubscription();
               await _checkStatus(); // Ekranı yenile
               if (mounted) {
-                // ignore: use_build_context_synchronously
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Abonelik iptal edildi.")));
+                messenger.showSnackBar(const SnackBar(content: Text("Abonelik iptal edildi.")));
               }
             },
             child: const Text("Evet, İptal Et"),

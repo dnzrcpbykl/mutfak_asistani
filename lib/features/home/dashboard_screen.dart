@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
-import 'package:mutfak_asistani/features/home/home_screen.dart';
 import 'package:mutfak_asistani/features/profile/statistics_screen.dart';
 import '../pantry/pantry_service.dart';
 import '../../core/models/pantry_item.dart';
@@ -22,11 +22,12 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  final PantryService _pantryService = PantryService();
+  late final PantryService _pantryService;
 
   @override
   void initState() {
     super.initState();
+    _pantryService = context.read<PantryService>();
     // Ekran açıldığında Provider'a "Veri lazımsa çek" diyoruz.
     // listen: false dememiz önemli, çünkü initState içinde UI çizemeyiz.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -84,7 +85,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               // 4. GÜNÜN TÜYOSU
               _buildDailyTip(colorScheme),
               
-               const SizedBox(height: 80), // Alt navigasyon payı
+               SizedBox(height: MediaQuery.of(context).padding.bottom + kBottomNavigationBarHeight + 16),
             ],
           ),
         ),
@@ -106,6 +107,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Verileri Provider'dan alıyoruz
     final weatherData = weatherProvider.weatherData;
     final loading = weatherProvider.isLoading;
+    final errorCode = weatherProvider.errorCode;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -148,6 +150,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     ],
                   )
+                else if (errorCode == 'location_permanently_denied')
+                  GestureDetector(
+                    onTap: () => openAppSettings(),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.location_off, color: Colors.grey, size: 16),
+                        SizedBox(width: 6),
+                        Text("Konum izni gerekli — Ayarlar",
+                          style: TextStyle(color: Colors.grey, fontSize: 12)),
+                      ],
+                    ),
+                  )
                 else
                   const Text("Hava durumu bilgisine ulaşılamadı.", style: TextStyle(color: Colors.black54, fontSize: 12)),
               ],
@@ -164,6 +178,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ],
       ),
     );
+  }
+
+  Color _getExpiryColor(DateTime expiryDate) {
+    final days = expiryDate.difference(DateTime.now()).inDays;
+    if (days <= 1) return Colors.red;
+    if (days <= 3) return Colors.orange;
+    return Colors.amber;
   }
 
   Widget _buildExpiryAlerts(ColorScheme colorScheme) {
@@ -201,58 +222,68 @@ class _DashboardScreenState extends State<DashboardScreen> {
           );
         }
 
-        return SizedBox(
-          height: 140,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            itemCount: expiringItems.length,
-            itemBuilder: (context, index) {
-              final item = expiringItems[index];
-              final daysLeft = item.expirationDate!.difference(now).inDays;
-              final isExpired = daysLeft < 0;
+        final displayItems = expiringItems.take(5).toList();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            SizedBox(
+              height: 140,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: displayItems.length,
+                itemBuilder: (context, index) {
+                  final item = displayItems[index];
+                  final daysLeft = item.expirationDate!.difference(now).inDays;
+                  final isExpired = daysLeft < 0;
+                  final expiryColor = _getExpiryColor(item.expirationDate!);
 
-                return Container(
-                width: 140,
-                margin: const EdgeInsets.only(right: 12),
-                padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: isExpired ? Colors.red.withAlpha((0.1 * 255).round()) : Colors.orange.withAlpha((0.1 * 255).round()),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: isExpired ? Colors.red : Colors.orange),
-                  ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.warning_amber_rounded, color: isExpired ? Colors.red : Colors.orange),
-                    const Spacer(),
-                    Text(item.ingredientName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    Text(
-                      isExpired ? "${daysLeft.abs()} gün geçti" : "$daysLeft gün kaldı",
-                      style: TextStyle(color: isExpired ? Colors.red : Colors.orange, fontWeight: FontWeight.bold, fontSize: 12),
+                  return Container(
+                    width: 140,
+                    margin: const EdgeInsets.only(right: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: expiryColor.withAlpha((0.1 * 255).round()),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: expiryColor),
                     ),
-                    const SizedBox(height: 4),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 30,
-                      child: ElevatedButton(
-                        onPressed: () {
-                           // Direkt Şef sayfasına yönlendir ve bu malzemeyi seçtirt (Gelişmiş özellik)
-                           // Şimdilik basitçe Şef sayfasına atalım
-                           widget.onTabChange(2); // 2 = Şef Sayfası indexi
-                        }, 
-                        style: ElevatedButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          backgroundColor: isExpired ? Colors.red : Colors.orange,
-                          foregroundColor: Colors.white
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.warning_amber_rounded, color: expiryColor),
+                        const Spacer(),
+                        Text(item.ingredientName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        Text(
+                          isExpired ? "${daysLeft.abs()} gün geçti" : "$daysLeft gün kaldı",
+                          style: TextStyle(color: expiryColor, fontWeight: FontWeight.bold, fontSize: 12),
                         ),
-                        child: const Text("Değerlendir", style: TextStyle(fontSize: 11)),
-                      ),
-                    )
-                  ],
-                ),
-              );
-            },
-          ),
+                        const SizedBox(height: 4),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 30,
+                          child: ElevatedButton(
+                            onPressed: () {
+                              widget.onTabChange(2);
+                            },
+                            style: ElevatedButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              backgroundColor: expiryColor,
+                              foregroundColor: Colors.white,
+                            ),
+                            child: const Text("Değerlendir", style: TextStyle(fontSize: 11)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (expiringItems.length > 5)
+              TextButton(
+                onPressed: () => widget.onTabChange(1),
+                child: const Text("Tümünü Gör →"),
+              ),
+          ],
         );
       },
     );
@@ -282,16 +313,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           () => widget.onTabChange(2) // Şef sekmesi
         ),
         _buildActionCard(
-          colorScheme, 
-          "Alışveriş Listesi", 
-          Icons.shopping_cart, 
-          Colors.blue, 
-          () {
-            // 1. Önce Kilerim Sayfasını Aç (Index 1)
-            widget.onTabChange(1);
-            // 2. Sonra o sayfaya "Alışveriş Listesi sekmesine (Index 1) geç" sinyali gönder
-            HomeScreen.tabChangeNotifier.value = 1;
-          }
+          colorScheme,
+          "Alışveriş Listesi",
+          Icons.shopping_cart,
+          Colors.blue,
+          () => widget.onTabChange(3), // Liste sekmesi
         ),
         _buildActionCard(
           colorScheme, 

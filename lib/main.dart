@@ -1,12 +1,21 @@
+import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart'; // Güvenlik için eklemenizi önermiştim
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'features/recipes/recipe_provider.dart';
 import 'firebase_options.dart';
+import 'features/pantry/pantry_service.dart';
+import 'features/market/market_service.dart';
+import 'features/profile/profile_service.dart';
+import 'features/shopping_list/shopping_service.dart';
+import 'core/utils/ad_service.dart';
+import 'features/recipes/recipe_service.dart';
 
 import 'features/auth/login_screen.dart';
 import 'features/home/main_layout.dart';
@@ -21,6 +30,33 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+  PlatformDispatcher.instance.onError = (error, stack) {
+    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+    return true;
+  };
+
+  // FCM izni iste (iOS için zorunlu, Android 13+ için gerekli)
+  await FirebaseMessaging.instance.requestPermission(
+    alert: true, badge: true, sound: true,
+  );
+
+  // Token yenilenince güncelle (token alma main'den çıkarıldı — iOS APNS hazır olmayabilir)
+  FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u != null) {
+      FirebaseFirestore.instance
+          .collection('users').doc(u.uid)
+          .update({'fcmToken': newToken});
+    }
+  });
+
+  // Foreground mesaj handler
+  FirebaseMessaging.onMessage.listen((message) {
+    debugPrint('Bildirim: ${message.notification?.title}');
+  });
+
   MobileAds.instance.initialize();
       FirebaseFirestore.instance.settings = const Settings(
       persistenceEnabled: true, // Verileri diskte tut
@@ -50,6 +86,12 @@ void main() async {
         ChangeNotifierProvider(create: (_) => ThemeNotifier(isDarkMode)),
         ChangeNotifierProvider(create: (_) => RecipeProvider()),
         ChangeNotifierProvider(create: (_) => WeatherProvider()),
+        Provider<PantryService>(create: (_) => PantryService()),
+        Provider<MarketService>(create: (_) => MarketService()),
+        Provider<ProfileService>(create: (_) => ProfileService()),
+        Provider<ShoppingService>(create: (_) => ShoppingService()),
+        Provider<AdService>(create: (_) => AdService()),
+        Provider<RecipeService>(create: (_) => RecipeService()),
       ],
       // 2. Değerleri ana widget'a gönderiyoruz
       child: MutfakAsistaniApp(

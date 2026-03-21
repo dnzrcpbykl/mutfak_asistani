@@ -1,3 +1,4 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../auth/login_screen.dart';
@@ -34,6 +35,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _finishOnboarding() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('seenOnboarding', true);
+
+    await FirebaseMessaging.instance.requestPermission(
+      alert: true, badge: true, sound: true,
+    );
 
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
@@ -124,25 +129,42 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   const SizedBox(height: 30),
 
                   // Buton
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        if (_currentIndex == _contents.length - 1) {
-                          _finishOnboarding();
-                        } else {
-                          _controller.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeIn);
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: colorScheme.primary,
-                        foregroundColor: colorScheme.onPrimary,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  if (_currentIndex == _contents.length - 1)
+                    Column(
+                      children: [
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton(
+                            onPressed: _finishOnboarding,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: colorScheme.primary,
+                              foregroundColor: colorScheme.onPrimary,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            child: const Text("Fiş Taratarak Başla", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _finishOnboarding,
+                          child: const Text("Atla, direkt başla"),
+                        ),
+                      ],
+                    )
+                  else
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: () => _controller.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeIn),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: colorScheme.primary,
+                          foregroundColor: colorScheme.onPrimary,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: const Text("İleri", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       ),
-                      child: Text(_currentIndex == _contents.length - 1 ? "Başla" : "İleri", style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     ),
-                  ),
                 ],
               ),
             ),

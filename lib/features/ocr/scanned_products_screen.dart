@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
 import '../../core/models/pantry_item.dart';
+import '../../core/utils/ingredient_normalizer.dart';
 import '../pantry/pantry_service.dart';
 import '../market/market_service.dart';
+import 'ocr_service.dart';
 
 class ScannedProductsScreen extends StatefulWidget {
   final Map<String, dynamic> scannedData; 
@@ -16,9 +19,9 @@ class ScannedProductsScreen extends StatefulWidget {
 }
 
 class _ScannedProductsScreenState extends State<ScannedProductsScreen> {
-  final PantryService _pantryService = PantryService();
-  final MarketService _marketService = MarketService();
-  
+  late final PantryService _pantryService;
+  late final MarketService _marketService;
+
   late List<Map<String, dynamic>> _items;
   late String _marketName;
   late List<bool> _selectedItems;
@@ -28,6 +31,8 @@ class _ScannedProductsScreenState extends State<ScannedProductsScreen> {
   @override
   void initState() {
     super.initState();
+    _pantryService = context.read<PantryService>();
+    _marketService = context.read<MarketService>();
     List<dynamic> rawItems = widget.scannedData['items'] ?? [];
     _marketName = widget.scannedData['market_name'] ?? 'Bilinmiyor';
     
@@ -73,7 +78,7 @@ class _ScannedProductsScreenState extends State<ScannedProductsScreen> {
       }
       
       // Baş harfleri büyüt
-      name = toTitleCase(name);
+      name = IngredientNormalizer.toTitleCase(name);
 
       double amount = (item['amount'] as num).toDouble();
       String unit = (item['unit'] ?? 'adet').toString().toLowerCase();
@@ -114,81 +119,78 @@ class _ScannedProductsScreenState extends State<ScannedProductsScreen> {
     if (user == null) return;
 
     showDialog(
-      context: context, 
+      context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator())
+      builder: (_) => const Center(child: CircularProgressIndicator()),
     );
 
-    final pantrySnapshot = await _pantryService.pantryRef.get();
-    final existingPantryItems = pantrySnapshot.docs;
+    // 1. Kilere bağlan (hane-bilinçli, tek seferlik)
+    final pantryRef = await _pantryService.getPantryCollection();
+
+    // 2. Tüm yazma işlemleri için tek bir batch oluştur
+    final batch = FirebaseFirestore.instance.batch();
 
     int count = 0;
     for (int i = 0; i < _items.length; i++) {
-      if (_selectedItems[i]) {
-        final itemData = _items[i];
-        String ingredientName = itemData['product_name'];
-        double quantityToAdd = (itemData['amount'] as num).toDouble();
-        String unit = itemData['unit'];
-        double price = (itemData['price'] as num?)?.toDouble() ?? 0.0;
+      if (!_selectedItems[i]) continue;
 
-        // Kilerde var mı kontrol et
-        DocumentSnapshot? matchingDoc;
-        try {
-          matchingDoc = existingPantryItems.firstWhere((doc) {
-            final data = doc.data();
-            return data.ingredientName.toLowerCase() == ingredientName.toLowerCase() &&
-                   data.unit.toLowerCase() == unit.toLowerCase();
-          });
-        } catch (e) {
-          matchingDoc = null;
-        }
+      final itemData = _items[i];
+      String ingredientName = itemData['product_name'];
+      double quantityToAdd = (itemData['amount'] as num).toDouble();
+      String unit = itemData['unit'];
+      double price = (itemData['price'] as num?)?.toDouble() ?? 0.0;
 
-        if (matchingDoc != null) {
-          final existingItem = matchingDoc.data() as PantryItem;
-          await _pantryService.updatePantryItemQuantity(matchingDoc.id, existingItem.quantity + quantityToAdd);
-        } else {
-          final newItem = PantryItem(
-            id: '',
-            userId: user.uid,
-            ingredientId: 'auto_ocr_${DateTime.now().millisecondsSinceEpoch}_$i',
-            ingredientName: ingredientName,
-            quantity: quantityToAdd,
-            unit: unit, 
-            expirationDate: _expirationDates[i],
-            // DÜZELTME: Fiş tarihini harcama tarihi olarak işle
-            createdAt: Timestamp.fromDate(_receiptDate), 
-            brand: itemData['brand'],
-            marketName: _marketName,
-            price: price,
-            category: itemData['category'] ?? 'Diğer',
-            pieceCount: 1,
-          );
-          await _pantryService.addPantryItem(newItem);
-        }
+      // Kilerde var mı? → Tüm koleksiyonu değil, sadece eşleşen kaydı sorgula
+      final query = await pantryRef
+          .where('ingredientName', isEqualTo: ingredientName)
+          .where('unit', isEqualTo: unit)
+          .limit(1)
+          .get();
 
-        if (price > 0) {
-          // GÜNCELLEME BURADA: Fiş tarihini (_receiptDate) de gönderiyoruz
-          await _marketService.addPriceInfo(ingredientName, _marketName, price, _receiptDate);
-        }
-        count++;
+      if (query.docs.isNotEmpty) {
+        // Mevcut ürün: miktarını batch'e ekle
+        final doc = query.docs.first;
+        final existing = doc.data();
+        batch.update(doc.reference, {'quantity': existing.quantity + quantityToAdd});
+      } else {
+        // Yeni ürün: batch'e set et
+        final newItem = PantryItem(
+          id: '',
+          userId: user.uid,
+          ingredientId: 'auto_ocr_${DateTime.now().millisecondsSinceEpoch}_$i',
+          ingredientName: ingredientName,
+          quantity: quantityToAdd,
+          unit: unit,
+          expirationDate: _expirationDates[i],
+          createdAt: Timestamp.fromDate(_receiptDate),
+          brand: itemData['brand'],
+          marketName: _marketName,
+          price: price,
+          category: itemData['category'] ?? 'Diğer',
+          pieceCount: 1,
+        );
+        batch.set(pantryRef.doc(), newItem);
       }
+
+      // Fiyat bilgisi: okuma sıralı yapılır, yazma batch'e eklenir
+      if (price > 0) {
+        await _marketService.addPriceInfo(ingredientName, _marketName, price, _receiptDate, batch: batch);
+      }
+      count++;
     }
 
+    // 3. Tüm yazmaları tek seferde commit et
+    await batch.commit();
+
+    // 4. Fiş verisi bellekte tutulmaya devam etmesin
+    OCRService.clearLastResult();
+
     if (!mounted) return;
-    Navigator.pop(context); 
+    Navigator.pop(context);
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text("$count ürün kilere eklendi!"), backgroundColor: Colors.green),
     );
-  }
-
-  String toTitleCase(String text) {
-    if (text.isEmpty) return text;
-    return text.split(' ').map((word) {
-      if (word.isEmpty) return '';
-      if (word.startsWith('(')) return word.toUpperCase(); 
-      return word[0].toUpperCase() + word.substring(1).toLowerCase();
-    }).join(' ');
   }
 
   @override
@@ -207,6 +209,23 @@ class _ScannedProductsScreenState extends State<ScannedProductsScreen> {
       appBar: AppBar(
         title: const Text("Fiş Sonuçları"),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.date_range),
+            tooltip: "Tüm ürünlere tarih uygula",
+            onPressed: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: _expirationDates[0],
+                firstDate: DateTime.now(),
+                lastDate: DateTime(2030),
+              );
+              if (picked != null) {
+                setState(() {
+                  _expirationDates = List.generate(_items.length, (_) => picked);
+                });
+              }
+            },
+          ),
           Checkbox(
             value: _selectedItems.every((element) => element),
             activeColor: colorScheme.primary,
@@ -280,9 +299,39 @@ class _ScannedProductsScreenState extends State<ScannedProductsScreen> {
                       onChanged: (val) => setState(() => _selectedItems[index] = val ?? false),
                     ),
                     
-                    title: Text(
-                      item['product_name'],
-                      style: TextStyle(fontWeight: FontWeight.bold, color: _selectedItems[index] ? colorScheme.onSurface : Colors.grey)
+                    title: GestureDetector(
+                      onTap: _selectedItems[index] ? () async {
+                        final controller = TextEditingController(text: item['product_name']);
+                        final result = await showDialog<String>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text("Ürün Adını Düzelt"),
+                            content: TextField(
+                              controller: controller,
+                              autofocus: true,
+                              decoration: const InputDecoration(border: OutlineInputBorder()),
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("İptal")),
+                              ElevatedButton(
+                                onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+                                child: const Text("Kaydet"),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (result != null && result.isNotEmpty) {
+                          setState(() => _items[index]['product_name'] = result);
+                        }
+                      } : null,
+                      child: Text(
+                        item['product_name'],
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          decoration: _selectedItems[index] ? null : TextDecoration.lineThrough,
+                          color: _selectedItems[index] ? colorScheme.onSurface : Colors.grey,
+                        ),
+                      ),
                     ),
                     
                     subtitle: Text(

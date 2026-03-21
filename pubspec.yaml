@@ -1,5 +1,5 @@
 name: mutfak_asistani
-description: "Yapay zeka destekli mutfak asistanı."
+description: "Nevale - Yapay zeka destekli mutfak asistanı"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -20,6 +20,10 @@ dependencies:
   cloud_firestore: ^6.1.3
   cloud_functions: ^6.0.7
   firebase_storage: ^13.1.0
+  firebase_crashlytics: ^5.0.8
+  firebase_messaging: ^16.1.2
+  connectivity_plus: ^6.0.3
+  permission_handler: ^11.3.1
 
   provider: ^6.1.2
   image_picker: ^1.0.7
@@ -51,6 +55,7 @@ dependencies:
   sign_in_with_apple: ^6.1.0
   crypto: ^3.0.3
   clarity_flutter: ^1.6.0
+  share_plus: ^10.0.0
 
 dev_dependencies:
   flutter_test:

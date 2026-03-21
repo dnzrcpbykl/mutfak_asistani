@@ -12,6 +12,7 @@ import 'package:crypto/crypto.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'privacy_policy_screen.dart';
+import '../profile/profile_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -20,8 +21,11 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final _profileService = ProfileService();
+
   // Mod Kontrolü
   bool _isLogin = true;
+  int _registrationStep = 1;
   bool _isLoading = false;
   bool _isKvkkAccepted = false;
 
@@ -419,23 +423,9 @@ class _LoginScreenState extends State<LoginScreen> {
       final user = userCredential.user;
 
       if (user != null) {
-        final userDoc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .get();
-
-        bool isMissingInfo = false;
-        if (userDoc.exists) {
-          final data = userDoc.data() as Map<String, dynamic>;
-          if (!data.containsKey('city') || !data.containsKey('birthDate')) {
-            isMissingInfo = true;
-          }
-        } else {
-          isMissingInfo = true;
-        }
-
+        final isMissingInfo = await _profileService.needsMissingInfo(user.uid);
         if (isMissingInfo) {
-          await _showMissingInfoDialog(user.uid, isNewUser: !userDoc.exists);
+          await _showMissingInfoDialog(user.uid, isNewUser: isMissingInfo);
         }
       }
 
@@ -516,24 +506,19 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: () async {
                   if (cityController.text.isNotEmpty &&
                       selectedBirthDate != null) {
-                    await FirebaseFirestore.instance
-                        .collection('users')
-                        .doc(userId)
-                        .set({
-                          'city': cityController.text.trim(),
-                          'birthDate': Timestamp.fromDate(selectedBirthDate!),
-                          if (isNewUser) ...{
-                            'email': FirebaseAuth.instance.currentUser?.email,
-                            'name':
-                                FirebaseAuth
-                                    .instance
-                                    .currentUser
-                                    ?.displayName ??
-                                'İsimsiz Şef',
-                            'createdAt': FieldValue.serverTimestamp(),
-                            'kvkkAccepted': true,
-                          },
-                        }, SetOptions(merge: true));
+                    await _profileService.updateMissingInfo(
+                      userId: userId,
+                      data: {
+                        'city': cityController.text.trim(),
+                        'birthDate': Timestamp.fromDate(selectedBirthDate!),
+                        if (isNewUser) ...{
+                          'email': FirebaseAuth.instance.currentUser?.email,
+                          'name': FirebaseAuth.instance.currentUser?.displayName ?? 'İsimsiz Şef',
+                          'createdAt': FieldValue.serverTimestamp(),
+                          'kvkkAccepted': true,
+                        },
+                      },
+                    );
                     if (context.mounted) Navigator.pop(context);
                   }
                 },
@@ -606,21 +591,21 @@ class _LoginScreenState extends State<LoginScreen> {
               password: _passwordController.text.trim(),
             );
         if (userCredential.user != null) {
-          await FirebaseFirestore.instance
-              .collection('users')
-              .doc(userCredential.user!.uid)
-              .set({
-                'name': _nameController.text.trim(),
-                'surname': _surnameController.text.trim(),
-                'username': _usernameController.text.trim(),
-                'email': _emailController.text.trim(),
-                'birthDate': Timestamp.fromDate(_selectedDate!),
-                'country': _selectedCountry,
-                'city': _selectedCity,
-                'createdAt': FieldValue.serverTimestamp(),
-                'kvkkAccepted': true,
-                'kvkkAcceptedAt': FieldValue.serverTimestamp(),
-              });
+          await _profileService.createUserProfile(
+            uid: userCredential.user!.uid,
+            data: {
+              'name': _nameController.text.trim(),
+              'surname': _surnameController.text.trim(),
+              'username': _usernameController.text.trim(),
+              'email': _emailController.text.trim(),
+              'birthDate': Timestamp.fromDate(_selectedDate!),
+              'country': _selectedCountry,
+              'city': _selectedCity,
+              'createdAt': FieldValue.serverTimestamp(),
+              'kvkkAccepted': true,
+              'kvkkAcceptedAt': FieldValue.serverTimestamp(),
+            },
+          );
         }
       }
 
@@ -704,10 +689,27 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: TextStyle(color: colorScheme.secondary, fontSize: 16),
                 ),
 
+                if (!_isLogin) ...[
+                  const SizedBox(height: 16),
+                  LinearProgressIndicator(
+                    value: _registrationStep / 2,
+                    backgroundColor: Colors.grey.shade300,
+                    color: colorScheme.primary,
+                    borderRadius: BorderRadius.circular(4),
+                    minHeight: 6,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    "Adım $_registrationStep / 2",
+                    style: TextStyle(fontSize: 12, color: colorScheme.onSurface.withAlpha((0.6 * 255).round())),
+                    textAlign: TextAlign.right,
+                  ),
+                ],
+
                 const SizedBox(height: 30),
 
                 // --- MANUEL FORM ALANLARI ---
-                if (!_isLogin) ...[
+                if (!_isLogin && _registrationStep == 2) ...[
                   Row(
                     children: [
                       Expanded(
@@ -797,19 +799,21 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 16),
                 ],
 
-                _buildTextField(
-                  "E-posta Adresi",
-                  Icons.email_outlined,
-                  _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                ),
-                const SizedBox(height: 16),
-                _buildTextField(
-                  "Şifre",
-                  Icons.lock_outline,
-                  _passwordController,
-                  isObscure: true,
-                ),
+                if (_isLogin || _registrationStep == 1) ...[
+                  _buildTextField(
+                    "E-posta Adresi",
+                    Icons.email_outlined,
+                    _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    "Şifre",
+                    Icons.lock_outline,
+                    _passwordController,
+                    isObscure: true,
+                  ),
+                ],
 
                 // Şifremi Unuttum
                 if (_isLogin)
@@ -835,7 +839,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
 
                 // KVKK
-                if (!_isLogin) ...[
+                if (!_isLogin && _registrationStep == 2) ...[
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -898,9 +902,20 @@ class _LoginScreenState extends State<LoginScreen> {
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton(
-                              onPressed: _submitForm,
+                              onPressed: (!_isLogin && _registrationStep == 1)
+                                  ? () {
+                                      if (_emailController.text.trim().isEmpty || _passwordController.text.trim().isEmpty) {
+                                        setState(() => _errorMessage = "E-posta ve şifre alanlarını doldur.");
+                                        return;
+                                      }
+                                      setState(() {
+                                        _registrationStep = 2;
+                                        _errorMessage = null;
+                                      });
+                                    }
+                                  : _submitForm,
                               child: Text(
-                                _isLogin ? "Giriş Yap" : "Kayıt Ol",
+                                _isLogin ? "Giriş Yap" : (_registrationStep == 1 ? "Devam Et" : "Kayıt Ol"),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -1003,6 +1018,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             onPressed: () {
                               setState(() {
                                 _isLogin = !_isLogin;
+                                _registrationStep = 1;
                                 _errorMessage = null;
                                 _isKvkkAccepted = false;
                               });

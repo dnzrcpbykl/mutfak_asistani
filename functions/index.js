@@ -1,5 +1,7 @@
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { onRequest } = require("firebase-functions/v2/https");
+const { getFirestore } = require("firebase-admin/firestore");
+const { getMessaging } = require("firebase-admin/messaging");
 const admin = require("firebase-admin");
 const fetch = (...args) => import('node-fetch').then(({default: fetch}) => fetch(...args));
 
@@ -215,6 +217,44 @@ exports.urunSayisiGetir = onRequest(async (req, res) => {
     });
   } catch (error) {
     res.status(500).send("Hata oluştu: " + error.toString());
+  }
+});
+
+// ==========================================
+// 3. FONKSİYON: GÜNLÜK SKT BİLDİRİM GÖNDERİCİ
+// ==========================================
+exports.dailyExpiryCheck = onSchedule("every day 09:00", async () => {
+  const db = getFirestore();
+  const messaging = getMessaging();
+
+  const now = new Date();
+  const threeDaysLater = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+
+  const usersSnap = await db.collection("users").get();
+
+  for (const userDoc of usersSnap.docs) {
+    const { fcmToken, currentHouseholdId, name } = userDoc.data();
+    if (!fcmToken) continue;
+
+    const pantryPath = currentHouseholdId
+      ? `households/${currentHouseholdId}/pantry`
+      : `users/${userDoc.id}/pantry`;
+
+    const expiringSnap = await db.collection(pantryPath)
+      .where("expirationDate", ">=", now)
+      .where("expirationDate", "<=", threeDaysLater)
+      .get();
+
+    if (expiringSnap.empty) continue;
+
+    await messaging.send({
+      token: fcmToken,
+      notification: {
+        title: "Nevale — SKT Uyarısı",
+        body: `${name ?? "Şef"}, ${expiringSnap.size} ürününün son kullanma tarihi yaklaşıyor!`,
+      },
+      data: { screen: "pantry" },
+    });
   }
 });
 

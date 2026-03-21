@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 import 'profile_service.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:path_provider/path_provider.dart' as path_provider;
@@ -16,7 +17,7 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  final ProfileService _profileService = ProfileService();
+  late final ProfileService _profileService;
 
   // Kontrolcüler
   final _nameController = TextEditingController();
@@ -31,12 +32,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _isCurrentPasswordVisible = false;
   bool _isNewPasswordVisible = false;
   String? _existingBase64;
-  
+  String? _existingImageUrl;
+
   File? _selectedImage;
 
   @override
   void initState() {
     super.initState();
+    _profileService = context.read<ProfileService>();
     _loadUserData();
   }
 
@@ -59,9 +62,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _surnameController.text = data['surname'] ?? '';
       _emailController.text = _profileService.currentUser?.email ?? '';
       
-      // YENİ KISIM: Veritabanındaki şifreli resim kodunu alıyoruz
       setState(() {
-        _existingBase64 = data['profileImage']; 
+        _existingImageUrl = data['profileImageUrl'];
+        _existingBase64 = data['profileImage']; // Eski base64 (geriye dönük uyumluluk)
       });
     }
     setState(() => _isLoading = false);
@@ -70,7 +73,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Future<void> _pickImage() async {
     showModalBottomSheet(
       context: context,
-      builder: (BuildContext context) {
+      builder: (BuildContext sheetCtx) {
         return SafeArea(
           child: Wrap(
             children: <Widget>[
@@ -78,16 +81,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 leading: const Icon(Icons.photo_library),
                 title: const Text('Galeri'),
                 onTap: () {
+                  Navigator.of(sheetCtx).pop();
                   _getImage(ImageSource.gallery);
-                  Navigator.of(context).pop();
                 },
               ),
               ListTile(
                 leading: const Icon(Icons.photo_camera),
                 title: const Text('Kamera'),
                 onTap: () {
+                  Navigator.of(sheetCtx).pop();
                   _getImage(ImageSource.camera);
-                  Navigator.of(context).pop();
                 },
               ),
             ],
@@ -211,13 +214,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           CircleAvatar(
                             radius: 60,
                             backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                            // GÖRÜNTÜ ÖNCELİK SIRASI:
+                            // GÖRÜNTÜ ÖNCELİK SIRASI: Yeni seçilen > URL > Base64 (eski)
                             backgroundImage: _selectedImage != null
                                 ? FileImage(_selectedImage!) as ImageProvider
-                                : (_existingBase64 != null && _existingBase64!.isNotEmpty)
-                                    ? MemoryImage(base64Decode(_existingBase64!))
-                                    : null,
-                            child: (_selectedImage == null && _existingBase64 == null)
+                                : (_existingImageUrl != null && _existingImageUrl!.isNotEmpty)
+                                    ? NetworkImage(_existingImageUrl!)
+                                    : (_existingBase64 != null && _existingBase64!.isNotEmpty)
+                                        ? MemoryImage(base64Decode(_existingBase64!))
+                                        : null,
+                            child: (_selectedImage == null && _existingImageUrl == null && _existingBase64 == null)
                                 ? Icon(Icons.person, size: 60, color: theme.colorScheme.onSurfaceVariant)
                                 : null,
                           ),

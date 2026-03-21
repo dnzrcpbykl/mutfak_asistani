@@ -11,7 +11,11 @@ class OCRService {
   // API Key'i Secrets dosyasından çekiyoruz. Eğer hata verirse buraya direkt "AIza..." şeklinde yazabilirsin.
   static const String _apiKey = Secrets.geminiApiKey;
   
-  static Map<String, dynamic> lastScannedResult = {}; 
+  static Map<String, dynamic> lastScannedResult = {};
+
+  static void clearLastResult() {
+    lastScannedResult = {};
+  }
 
   Future<String?> pickImage(ImageSource source) async {
     final ImagePicker picker = ImagePicker();
@@ -54,7 +58,7 @@ class OCRService {
       final base64Image = base64Encode(bytes);
       
       final url = Uri.parse(
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=$_apiKey');
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$_apiKey');
       
       final headers = {'Content-Type': 'application/json'};
 
@@ -104,10 +108,7 @@ class OCRService {
       ''';
 
       final safetySettings = [
-        {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_NONE"},
-        {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_NONE"},
-        {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_NONE"},
-        {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_NONE"}
+        {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_ONLY_HIGH"}
       ];
 
       final body = jsonEncode({
@@ -117,6 +118,16 @@ class OCRService {
       });
 
       final response = await http.post(url, headers: headers, body: body);
+
+      if (response.statusCode == 429) {
+        return {'error': 'quota', 'message': 'Günlük AI limitin doldu. Yarın tekrar dene.'};
+      }
+      if (response.statusCode == 400) {
+        return {'error': 'invalid', 'message': 'Fotoğraf okunamadı. Daha net bir görüntü dene.'};
+      }
+      if (response.statusCode == 503) {
+        return {'error': 'busy', 'message': 'AI servisi şu an meşgul. Birkaç dakika sonra tekrar dene.'};
+      }
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);

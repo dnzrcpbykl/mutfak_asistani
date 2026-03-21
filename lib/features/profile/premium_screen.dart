@@ -29,14 +29,12 @@ class _PremiumScreenState extends State<PremiumScreen> {
     try {
       await _profileService.upgradeToPremium(_selectedPlan);
       if (!mounted) return;
-      // ignore: use_build_context_synchronously
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Tebrikler! Artık Premium üyesiniz 👑"), backgroundColor: Colors.amber),
       );
-      // ignore: use_build_context_synchronously
       Navigator.pop(context);
     } catch (e) {
-      // ignore: use_build_context_synchronously
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata: $e")));
     } finally {
       if (mounted) setState(() => _isLoading = false);

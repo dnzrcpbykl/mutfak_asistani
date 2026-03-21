@@ -350,7 +350,37 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
               ),
             ),
 
-            // 4. ALT BUTONLAR (Sabit - Expanded ile düzeltildi)
+            // 4. KOMPAKT NAVİGASYON SATIRI
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    onPressed: _currentStep > 0
+                        ? () => _pageController.previousPage(
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut)
+                        : null,
+                    icon: const Icon(Icons.arrow_back_ios),
+                  ),
+                  Text(
+                    "${_currentStep + 1} / ${_steps.length}",
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  IconButton(
+                    onPressed: _currentStep < _steps.length - 1
+                        ? () => _pageController.nextPage(
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut)
+                        : null,
+                    icon: const Icon(Icons.arrow_forward_ios),
+                  ),
+                ],
+              ),
+            ),
+
+            // 5. ALT BUTONLAR (Sabit - Expanded ile düzeltildi)
             Container(
               padding: const EdgeInsets.all(24),
               color: theme.scaffoldBackgroundColor,

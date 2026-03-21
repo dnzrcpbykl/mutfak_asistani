@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:provider/provider.dart';
 import '../pantry/pantry_service.dart';
 
 class StatisticsScreen extends StatefulWidget {
@@ -10,8 +11,8 @@ class StatisticsScreen extends StatefulWidget {
 }
 
 class _StatisticsScreenState extends State<StatisticsScreen> {
-  final PantryService _pantryService = PantryService();
-  
+  late final PantryService _pantryService;
+
   // Veriler
   double _totalPantryValue = 0.0;
   Map<String, double> _categoryDistribution = {};
@@ -25,6 +26,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   @override
   void initState() {
     super.initState();
+    _pantryService = context.read<PantryService>();
     _calculateStats();
   }
 
@@ -34,7 +36,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       // 1. MEVCUT KİLER DEĞERİ VE KATEGORİLER
       // Düzeltme: Artık hangi kileri (Aile/Bireysel) kullanıyorsak oradan çekiyoruz
       final ref = await _pantryService.getPantryCollection();
-      final pantrySnapshot = await ref.get();
+      final pantrySnapshot = await ref.limit(500).get();
       
       double totalVal = 0;
       Map<String, double> cats = {};
@@ -65,12 +67,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         }
       }
 
-      // Geçmiş tüketim/silinme verilerini de ekle
+      // Geçmiş tüketim/silinme verilerini de ekle (son 90 gün)
       final now = DateTime.now();
-      final startOfYear = DateTime(now.year, 1, 1);
+      final ninetyDaysAgo = now.subtract(const Duration(days: 90));
 
       final historySnapshot = await _pantryService.historyRef
-          .where('consumedAt', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfYear))
+          .where('consumedAt', isGreaterThan: Timestamp.fromDate(ninetyDaysAgo))
+          .limit(500)
           .get();
           
       for (var doc in historySnapshot.docs) {
