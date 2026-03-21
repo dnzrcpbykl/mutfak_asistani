@@ -86,3 +86,4 @@ Desktop.ini
 .vscode/
 lib/secrets.dartopenJdk-25.jdk/
 *.jdk/
+openJdk-25.jdk/
