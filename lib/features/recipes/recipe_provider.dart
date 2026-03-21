@@ -28,7 +28,8 @@ class RecipeProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
 
-  // Cache Kontrolü için zaman damgası
+  // Cache: tarif listesi için 15 dakika, fiyatlar için 60 dakika
+  DateTime? _lastFetchTime;
   DateTime? _lastPriceFetchTime;
 
   List<Map<String, dynamic>> get recommendations => _recommendations;
@@ -39,6 +40,15 @@ class RecipeProvider extends ChangeNotifier {
   Future<void> fetchAndCalculateRecommendations({bool forceRefresh = false}) async {
     // Eğer işlem zaten sürüyorsa tekrar başlatma
     if (_isLoading) return;
+
+    // 15 dakika içinde zaten veri çekildiyse ve zorunlu yenileme yoksa atla
+    if (!forceRefresh && _lastFetchTime != null && _recommendations.isNotEmpty) {
+      final age = DateTime.now().difference(_lastFetchTime!);
+      if (age.inMinutes < 15) {
+        debugPrint("⚡ Tarif önerileri önbellekten kullanıldı (${age.inMinutes} dk önce güncellendi).");
+        return;
+      }
+    }
 
     _isLoading = true;
     _error = null;
@@ -59,10 +69,11 @@ class RecipeProvider extends ChangeNotifier {
 
       // Fiyatlar olmadan ilk hesaplamayı yap (Kullanıcı beklemesin)
       _recommendations = _recipeService.matchRecipes(pantryItems, _allRecipes);
-      
+      _lastFetchTime = DateTime.now();
+
       // İlk görüntüyü kullanıcıya ver
       _isLoading = false;
-      notifyListeners(); 
+      notifyListeners();
 
       // 2. ADIM: Fiyatları Arka Planda Kontrol Et (Cache Mantığı)
       // Eğer son 1 saat içinde fiyat çektiysek tekrar çekme.
@@ -128,6 +139,7 @@ class RecipeProvider extends ChangeNotifier {
     _recommendations = [];
     _error = null;
     _isLoading = false;
+    _lastFetchTime = null;
     _lastPriceFetchTime = null; // Çıkış yapınca cache temizle
     notifyListeners();
   }

@@ -1,5 +1,4 @@
 // lib/features/recipes/recipe_recommendation_screen.dart
-// ignore_for_file: use_build_context_synchronously
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -36,14 +35,14 @@ class RecipeRecommendationScreen extends StatefulWidget {
 }
 
 class _RecipeRecommendationScreenState extends State<RecipeRecommendationScreen> {
-  final PantryService _pantryService = PantryService();
-  final RecipeService _recipeService = RecipeService();
-  final MarketService _marketService = MarketService();
-  final ShoppingService _shoppingService = ShoppingService();
+  late final PantryService _pantryService;
+  late final RecipeService _recipeService;
+  late final MarketService _marketService;
+  late final ShoppingService _shoppingService;
+  late final AdService _adService;
+  late final ProfileService _profileService;
   final RecipeImporterService _importer = RecipeImporterService();
-  final AdService _adService = AdService(); 
-  final ProfileService _profileService = ProfileService(); 
-  final TextEditingController _customPromptController = TextEditingController(); 
+  final TextEditingController _customPromptController = TextEditingController();
   final PdfExportService _pdfService = PdfExportService();
 
   // Kullanıcının premium durumu
@@ -52,7 +51,13 @@ class _RecipeRecommendationScreenState extends State<RecipeRecommendationScreen>
   @override
   void initState() {
     super.initState();
-    _adService.loadRewardedAd(); 
+    _pantryService  = context.read<PantryService>();
+    _recipeService  = context.read<RecipeService>();
+    _marketService  = context.read<MarketService>();
+    _shoppingService = context.read<ShoppingService>();
+    _adService      = context.read<AdService>();
+    _profileService = context.read<ProfileService>();
+    _adService.loadRewardedAd();
     
     // Premium durumunu kontrol et
     _profileService.checkUsageRights().then((val) {
@@ -66,8 +71,8 @@ class _RecipeRecommendationScreenState extends State<RecipeRecommendationScreen>
   }
 
   // --- İŞLEMİ BAŞLATAN MERKEZ ---
-  void _processRequest(String? presetPrompt, {String? customText}) async {
-    await _profileService.incrementUsage();
+  void _processRequest(String? presetPrompt, {String? customText, required bool isPremium}) async {
+    await _profileService.incrementUsage(isPremium: isPremium);
     _startAiGeneration(presetPrompt ?? "Fark etmez", customInstruction: customText);
   }
 
@@ -154,7 +159,7 @@ class _RecipeRecommendationScreenState extends State<RecipeRecommendationScreen>
                       onPressed: () {
                         if (_customPromptController.text.isNotEmpty) {
                           Navigator.pop(context);
-                          _processRequest(null, customText: _customPromptController.text);
+                          _processRequest(null, customText: _customPromptController.text, isPremium: isPremium);
                         }
                       },
                       icon: const Icon(Icons.send),
@@ -177,14 +182,14 @@ class _RecipeRecommendationScreenState extends State<RecipeRecommendationScreen>
       onPressed: () {
         Navigator.pop(context);
         if (isPremium) {
-          _processRequest(promptValue);
+          _processRequest(promptValue, isPremium: isPremium);
         } else {
           if (needsAd) {
             _adService.showRewardedAd(
-              onRewardEarned: () => _processRequest(promptValue)
+              onRewardEarned: () => _processRequest(promptValue, isPremium: isPremium)
             );
           } else {
-            _processRequest(promptValue);
+            _processRequest(promptValue, isPremium: isPremium);
           }
         }
       },
@@ -377,7 +382,9 @@ class _RecipeRecommendationScreenState extends State<RecipeRecommendationScreen>
         ],
       ),
       
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'recipe_fab',
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
         elevation: 4,
@@ -428,7 +435,7 @@ class _RecipeRecommendationScreenState extends State<RecipeRecommendationScreen>
     }
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 80),
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + kBottomNavigationBarHeight + 16),
       children: [
         for (String cat in categoryOrder)
           if (groupedRecipes.containsKey(cat) && groupedRecipes[cat]!.isNotEmpty)
@@ -488,9 +495,9 @@ class _RecipeRecommendationScreenState extends State<RecipeRecommendationScreen>
     }
     // -----------------------
 
-    Color statusColor = matchPercent == 1.0 
-        ? const Color(0xFF00E676) 
-        : (matchPercent > 0.5 ? const Color(0xFFFFAB40) : const Color(0xFFFF5252));
+    Color statusColor = matchPercent == 1.0
+        ? Colors.green
+        : (matchPercent > 0.5 ? Colors.orange : colorScheme.error);
 
     return Card(
       // TAMAMLANDIYSA YEŞİLİMTRAK YAP
@@ -585,7 +592,128 @@ class _RecipeRecommendationScreenState extends State<RecipeRecommendationScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // BESİN DEĞERLERİ
+                // 1. SÜRE + ZORLUK CHİPS
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      children: [
+                        _buildInfoChip(context, Icons.timer_outlined, "${recipe.prepTime} dk"),
+                        const SizedBox(width: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: theme.cardColor,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: colorScheme.onSurface.withAlpha((0.1 * 255).round())),
+                          ),
+                          child: Row(
+                            children: [
+                              _buildDifficultyVisual(recipe.difficulty),
+                              const SizedBox(width: 4),
+                              Text(recipe.difficulty, style: TextStyle(fontSize: 12, color: colorScheme.onSurface.withAlpha((0.7 * 255).round()))),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        _buildInfoChip(context, Icons.restaurant, recipe.category),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // 2. ŞEFİN TAVSİYESİ
+                if (subTips.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withAlpha(((isDark ? 0.15 : 0.1) * 255).round()),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.amber.withAlpha((0.5 * 255).round())),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.lightbulb, color: Colors.amber, size: 18),
+                            SizedBox(width: 8),
+                            Text("Şefin Tavsiyesi", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.amber)),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ...subTips.map((tip) => Padding(
+                          padding: const EdgeInsets.only(bottom: 4.0),
+                          child: Text("• ${tip.replaceAll('**', '')}", style: TextStyle(color: colorScheme.onSurface.withAlpha((0.9 * 255).round()), fontSize: 13)),
+                        )),
+                      ],
+                    ),
+                  ),
+
+                // 3. EKSİK MALZEMELER + FİYAT + LİSTEYE EKLE
+                if (missing.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withAlpha(((isDark ? 0.1 : 0.05) * 255).round()),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.redAccent.withAlpha((0.3 * 255).round())),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text("Eksik Malzemeler", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent)),
+                        const SizedBox(height: 8),
+                        Text(missing.join(", "), style: TextStyle(color: colorScheme.onSurface.withAlpha((0.8 * 255).round()))),
+                        Divider(color: colorScheme.onSurface.withAlpha((0.1 * 255).round()), height: 20),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.add_shopping_cart, size: 18),
+                            label: const Text("Listeye Ekle"),
+                            style: OutlinedButton.styleFrom(foregroundColor: Colors.redAccent, side: const BorderSide(color: Colors.redAccent)),
+                            onPressed: () async {
+                              List<MarketPrice> productsToAdd = _marketService.findMatchingProducts(missing, allPrices);
+                              int addedCount = 0;
+                              for (var product in productsToAdd) {
+                                List<Map<String, dynamic>> marketList = product.markets.map((m) => {
+                                  'marketName': m.marketName,
+                                  'price': m.price,
+                                  'unitPriceText': m.unitPriceText
+                                }).toList();
+                                bool result = await _shoppingService.addItem(
+                                  name: product.title,
+                                  imageUrl: product.imageUrl,
+                                  markets: marketList
+                                );
+                                if (result) addedCount++;
+                              }
+                              if (!context.mounted) return;
+                              if (addedCount > 0) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text("$addedCount ürün akıllı eşleşme ile eklendi!"), backgroundColor: Colors.green)
+                                );
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text("Bu ürünler zaten listede var."), backgroundColor: Colors.orange)
+                                );
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                // 4. BESİN DEĞERLERİ (premium/blur)
                 Container(
                   margin: const EdgeInsets.symmetric(vertical: 12),
                   padding: const EdgeInsets.all(12),
@@ -601,13 +729,12 @@ class _RecipeRecommendationScreenState extends State<RecipeRecommendationScreen>
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text("Besin Değerleri (1 Porsiyon)", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                          if (!_isUserPremium) 
+                          if (!_isUserPremium)
                             const Icon(Icons.lock, size: 14, color: Colors.grey),
                         ],
                       ),
                       const SizedBox(height: 8),
-                      
-                      _isUserPremium 
+                      _isUserPremium
                         ? Row(
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
                             children: [
@@ -643,7 +770,7 @@ class _RecipeRecommendationScreenState extends State<RecipeRecommendationScreen>
                                     "Premium'a Özel",
                                     style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                                   ),
-                                )
+                                ),
                               ],
                             ),
                           ),
@@ -651,135 +778,7 @@ class _RecipeRecommendationScreenState extends State<RecipeRecommendationScreen>
                   ),
                 ),
 
-                if (subTips.isNotEmpty)
-                  Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.amber.withAlpha(((isDark ? 0.15 : 0.1) * 255).round()),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.amber.withAlpha((0.5 * 255).round())),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(Icons.lightbulb, color: Colors.amber, size: 18),
-                            SizedBox(width: 8),
-                            Text("Şefin Tavsiyesi", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.amber)),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        ...subTips.map((tip) => Padding(
-                          padding: const EdgeInsets.only(bottom: 4.0),
-                          child: Text("• ${tip.replaceAll('**', '')}", style: TextStyle(color: colorScheme.onSurface.withAlpha((0.9 * 255).round()), fontSize: 13)),
-                        )),
-                      ],
-                    ),
-                  ),
-
-                if (missing.isNotEmpty)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.red.withAlpha(((isDark ? 0.1 : 0.05) * 255).round()),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.redAccent.withAlpha((0.3 * 255).round())),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text("Eksik Malzemeler", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent)),
-                        const SizedBox(height: 8),
-                        Text(missing.join(", "), style: TextStyle(color: colorScheme.onSurface.withAlpha((0.8 * 255).round()))),
-                        Divider(color: colorScheme.onSurface.withAlpha((0.1 * 255).round()), height: 20),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            icon: const Icon(Icons.add_shopping_cart, size: 18),
-                            label: const Text("Listeye Ekle"),
-                            style: OutlinedButton.styleFrom(foregroundColor: Colors.redAccent, side: const BorderSide(color: Colors.redAccent)),
-                            
-                            // --- AKILLI LİSTE EKLEME ---
-                            onPressed: () async {
-                              // 1. Ürünleri Bul (Resimli, Fiyatlı)
-                              List<MarketPrice> productsToAdd = _marketService.findMatchingProducts(missing, allPrices);
-
-                              int addedCount = 0;
-                              for (var product in productsToAdd) {
-                                // 2. Market bilgisini formatla
-                                List<Map<String, dynamic>> marketList = product.markets.map((m) => {
-                                  'marketName': m.marketName,
-                                  'price': m.price,
-                                  'unitPriceText': m.unitPriceText
-                                }).toList();
-
-                                // 3. Zengin veriyi listeye ekle
-                                bool result = await _shoppingService.addItem(
-                                  name: product.title, 
-                                  imageUrl: product.imageUrl,
-                                  markets: marketList
-                                );
-                                
-                                if (result) addedCount++;
-                              }
-
-                              if (!context.mounted) return;
-                              
-                              if (addedCount > 0) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text("$addedCount ürün akıllı eşleşme ile eklendi!"), backgroundColor: Colors.green)
-                                );
-                              } else {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text("Bu ürünler zaten listede var."), backgroundColor: Colors.orange)
-                                );
-                              }
-                            },
-                            // ------------------------------------------------
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 16),
-                
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        _buildInfoChip(context, Icons.timer_outlined, "${recipe.prepTime} dk"),
-                        const SizedBox(width: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: theme.cardColor,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: colorScheme.onSurface.withAlpha((0.1 * 255).round())),
-                          ),
-                          child: Row(
-                            children: [
-                              _buildDifficultyVisual(recipe.difficulty),
-                              const SizedBox(width: 4),
-                              Text(recipe.difficulty, style: TextStyle(fontSize: 12, color: colorScheme.onSurface.withAlpha((0.7 * 255).round()))),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        _buildInfoChip(context, Icons.restaurant, recipe.category),
-                      ],
-                    ),
-                  ),
-                ),
-                
-                const SizedBox(height: 24),
-                
+                // 5. ADIM ADIM PİŞİR BUTONU
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
@@ -819,25 +818,28 @@ class _RecipeRecommendationScreenState extends State<RecipeRecommendationScreen>
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: colorScheme.primary, foregroundColor: colorScheme.onPrimary),
             onPressed: () async {
-              // Akıllı düşüm işlemini başlat (dialog'ı açık bırakıyoruz, sonuç sonrası kapatacağız)
+              // Context'e bağımlı nesneleri async öncesinde yakala
+              final nav = Navigator.of(parentContext);
+              final messenger = ScaffoldMessenger.of(parentContext);
+              final recipeProvider = Provider.of<RecipeProvider>(parentContext, listen: false);
+
+              // Akıllı düşüm işlemini başlat
               final logs = await _pantryService.consumeIngredientsSmart(recipe.ingredients);
 
-              // await'dan hemen sonra mounted kontrolü yap ve UI işlemlerini gerçekleştirelim
-              if (!mounted) return;
+              if (!parentContext.mounted) return;
 
-              // İlk diyaloğu kapat (kök context'i kullanıyoruz)
-              Navigator.pop(parentContext);
+              // İlk diyaloğu kapat
+              nav.pop();
 
-              // Yükleniyor/snackbar göster
-              ScaffoldMessenger.of(parentContext).showSnackBar(const SnackBar(content: Text("Stoklar güncellendi.")));
+              // Snackbar göster
+              messenger.showSnackBar(const SnackBar(content: Text("Stoklar güncellendi.")));
 
-              // YENİ: Tarif tamamlandı olarak işaretle ve listeyi yenile (provider'ı burada alıyoruz)
-              final recipeProvider = Provider.of<RecipeProvider>(parentContext, listen: false);
+              // Tarif tamamlandı olarak işaretle ve listeyi yenile
               recipeProvider.markRecipeAsCompleted(recipe.name);
               recipeProvider.fetchAndCalculateRecommendations(forceRefresh: true);
 
               // Sonuç raporunu göster
-              if (!mounted) return;
+              if (!parentContext.mounted) return;
               showDialog(
                 context: parentContext,
                 builder: (ctx) => AlertDialog(

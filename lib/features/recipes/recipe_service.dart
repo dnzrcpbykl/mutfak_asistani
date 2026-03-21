@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../core/models/recipe.dart';
 import '../../core/models/pantry_item.dart';
+import '../../core/utils/ingredient_normalizer.dart';
 
 class RecipeService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -53,6 +54,28 @@ class RecipeService {
     return snapshot.docs.map((doc) => Recipe.fromFirestore(doc)).toList();
   }
 
+  Stream<QuerySnapshot> getSavedRecipesStream() {
+    final user = _auth.currentUser;
+    if (user == null) return const Stream.empty();
+    return _firestore
+        .collection('users')
+        .doc(user.uid)
+        .collection('saved_recipes')
+        .orderBy('savedAt', descending: true)
+        .snapshots();
+  }
+
+  Future<void> deleteSavedRecipe(String docId) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    await _firestore
+        .collection('users')
+        .doc(user.uid)
+        .collection('saved_recipes')
+        .doc(docId)
+        .delete();
+  }
+
   Future<void> saveRecipeToFavorites(Recipe recipe) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
@@ -83,9 +106,9 @@ class RecipeService {
       if (item.quantity <= 0.01) continue; 
 
       // Hem normal halini hem de temizlenmiş halini havuza at
-      myIngredients.add(_cleanName(item.ingredientName));
+      myIngredients.add(IngredientNormalizer.cleanName(item.ingredientName));
       // Parçalayıp kelime kelime de ekle
-      myIngredients.addAll(_cleanName(item.ingredientName).split(' '));
+      myIngredients.addAll(IngredientNormalizer.cleanName(item.ingredientName).split(' '));
     }
 
     List<Map<String, dynamic>> results = [];
@@ -98,7 +121,7 @@ class RecipeService {
       int matchedCoreIngredients = 0;
 
       for (var ingredient in recipe.ingredients) {
-        String recipeItemClean = _cleanName(ingredient);
+        String recipeItemClean = IngredientNormalizer.cleanName(ingredient);
         final isStaple = commonStaples.any((s) => recipeItemClean.contains(s));
 
         // --- EŞLEŞME KONTROLÜ ---
@@ -139,7 +162,7 @@ class RecipeService {
           for (var key in searchKeys) {
              if (ingredientSubstitutes.containsKey(key)) {
                 for (var alt in ingredientSubstitutes[key]!) {
-                  String cleanAlt = _normalize(alt); // Muadili de normalize et
+                  String cleanAlt = IngredientNormalizer.normalize(alt); // Muadili de normalize et
                   if (myIngredients.any((my) => my.contains(cleanAlt))) {
                     substituted = true;
                     substitutionTips.add("${_capitalize(ingredient)} yerine elindeki **${_capitalize(alt)}** kullanılabilir.");
@@ -181,64 +204,6 @@ class RecipeService {
     results.sort((a, b) => (b['matchPercentage'] as double).compareTo(a['matchPercentage'] as double));
 
     return results;
-  }
-
-  // --- TEMİZLEME MOTORU (GÜNCELLENDİ) ---
-  String _cleanName(String raw) {
-    // 1. Önce Türkçe karakterleri düzelt (EN ÖNEMLİ KISIM)
-    String processed = _normalize(raw);
-
-    // 2. Parantez içlerini sil
-    processed = processed.replaceAll(RegExp(r'\(.*?\)', caseSensitive: false), '');
-    
-    // 3. Yüzdeleri sil
-    processed = processed.replaceAll(RegExp(r'%\d+'), '');
-    
-    // 4. Marka isimlerini sil
-    const List<String> brandsToRemove = [
-      'uzman kasap', 'pinar', 'sutas', 'torku', 'icim', 'migros', 'carrefour', 'banvit', 'senpilic', 'dost', 'icimino', 'tat'
-    ];
-    for (var brand in brandsToRemove) {
-      processed = processed.replaceAll(brand, '');
-    }
-
-    // 5. Miktar ve Birimleri Sil (Regex Güçlendirildi)
-    // "1 adet", "1.5 kg", "2 yemek kaşığı" gibi ifadeleri temizler
-    processed = processed.replaceAll(RegExp(r'\d+[\.,]?\d*\s*(adet|tane|kg|kilogram|gr|gram|lt|litre|ml|mililitre|bardak|kasik|paket|kutu|demet|dilim)\s*', caseSensitive: false), '');
-    
-    // Sadece sayı kaldıysa onu da sil (Örn: "2 soğan" -> "2" kaldıysa sil)
-    processed = processed.replaceAll(RegExp(r'^\d+\s+'), '');
-
-    // 6. Sıfatları Sil (Normalize edilmiş halleriyle)
-    const List<String> adjectivesToRemove = [
-      'buyuk boy', 'orta boy', 'kucuk boy', 'buyuk', 'orta', 'kucuk',
-      'baldo', 'osmancik', 'yasmin', 'basmati', 
-      'suzme', 'tam yagli', 'yarim yagli', 'yagsiz', 'light', 'laktozsuz',
-      'konserve', 'dondurulmus', 'kuru', 'taze', 'haslanmis', 'dogranmis', 'dilimlenmis', 'rendelenmis',
-      'koy', 'gezen tavuk', 'organik', 'dogal', 'yerli', 'ithal',
-      'boncuk', 'burgu', 'fiyonk', 'spaghetti', 'kelebek', 'arpa', 'tel', 'yildiz',
-      'tane', 'butun', 'kiyilmis', 'dilimli', 'yaprak',
-      'aromali', 'orman meyveli', 'kakaolu', 'cilekli', 'muzlu'
-    ];
-    for (var adj in adjectivesToRemove) {
-      processed = processed.replaceAll(adj, '');
-    }
-
-    // Fazla boşlukları temizle
-    return processed.trim().replaceAll(RegExp(r'\s+'), ' ');
-  }
-
-  // --- TÜRKÇE KARAKTER DÜZELTİCİ (YENİ) ---
-  String _normalize(String text) {
-    return text.toLowerCase()
-      .replaceAll('İ', 'i').replaceAll('I', 'i').replaceAll('ı', 'i')
-      .replaceAll('ğ', 'g').replaceAll('Ğ', 'g')
-      .replaceAll('ü', 'u').replaceAll('Ü', 'u')
-      .replaceAll('ş', 's').replaceAll('Ş', 's')
-      .replaceAll('ö', 'o').replaceAll('Ö', 'o')
-      .replaceAll('ç', 'c').replaceAll('Ç', 'c')
-      // Noktalama işaretlerini de temizle
-      .replaceAll(RegExp(r'[^\w\s]'), ''); 
   }
 
   String _capitalize(String s) {

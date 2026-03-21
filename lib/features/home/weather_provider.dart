@@ -9,9 +9,11 @@ class WeatherProvider extends ChangeNotifier {
   Map<String, dynamic>? _weatherData;
   DateTime? _lastFetchTime;
   bool _isLoading = false;
+  String? _errorCode;
 
   Map<String, dynamic>? get weatherData => _weatherData;
   bool get isLoading => _isLoading;
+  String? get errorCode => _errorCode;
 
   // Veriyi getirme fonksiyonu
   Future<void> fetchWeather() async {
@@ -29,6 +31,7 @@ class WeatherProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      _errorCode = null;
       final data = await _service.getWeather();
       if (data['success'] == true) {
         _weatherData = data;
@@ -36,6 +39,9 @@ class WeatherProvider extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint("Hava durumu hatası: $e");
+      if (e.toString().contains('location_permanently_denied')) {
+        _errorCode = 'location_permanently_denied';
+      }
     } finally {
       _isLoading = false;
       notifyListeners();

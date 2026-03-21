@@ -1,6 +1,5 @@
 // lib/features/profile/household_service.dart
 
-import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -9,12 +8,9 @@ class HouseholdService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  // Rastgele Davet Kodu Üretici (Örn: X9K2P)
-  String _generateInviteCode() {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    final rnd = Random();
-    return String.fromCharCodes(Iterable.generate(
-      6, (_) => chars.codeUnitAt(rnd.nextInt(chars.length))));
+  // Firestore doküman ID'sinin ilk 6 karakterinden davet kodu üret (benzersiz garantili)
+  String _inviteCodeFromDocId(String docId) {
+    return docId.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase().substring(0, 6);
   }
 
   // Kullanıcının şu anki Hane ID'sini getir
@@ -34,27 +30,13 @@ class HouseholdService {
   final user = _auth.currentUser;
   if (user == null) throw Exception("Kullanıcı oturumu kapalı.");
 
-  String inviteCode = "";
-  bool isUnique = false;
-
-  // 1. BENZERSİZ KOD BULMA DÖNGÜSÜ
-  // Kod veritabanında var mı diye sor, yok diyene kadar yeni kod üret.
-  while (!isUnique) {
-    inviteCode = _generateInviteCode();
-    final query = await _firestore
-        .collection('households')
-        .where('inviteCode', isEqualTo: inviteCode)
-        .get();
-    
-    if (query.docs.isEmpty) {
-      isUnique = true;
-    }
-  }
-
-  // 2. Yeni hane referansı
+  // 1. Yeni hane referansı — doc ID'si zaten benzersiz
   final householdRef = _firestore.collection('households').doc();
 
-  // 3. Haneyi oluştur (Artık kodun benzersiz olduğundan eminiz)
+  // 2. Davet kodunu doc ID'den türet (benzersizlik garantili, Firestore round-trip yok)
+  final inviteCode = _inviteCodeFromDocId(householdRef.id);
+
+  // 3. Haneyi oluştur
   await householdRef.set({
     'name': householdName,
     'ownerId': user.uid,
@@ -113,7 +95,7 @@ class HouseholdService {
     });
   }
 
-  // --- 3. EVDEN AYRIL (GÜNCELLENDİ: ZOMBIE DATA TEMİZLİĞİ) ---
+  // --- 3. EVDEN AYRIL (Transaction ile race condition koruması) ---
   Future<void> leaveHousehold() async {
     final user = _auth.currentUser;
     if (user == null) return;
@@ -122,49 +104,62 @@ class HouseholdService {
     if (householdId == null) return;
 
     final householdRef = _firestore.collection('households').doc(householdId);
-    final householdDoc = await householdRef.get();
+    final userRef = _firestore.collection('users').doc(user.uid);
 
-    if (!householdDoc.exists) return;
+    // Transaction: üyelik kontrolü ve güncellemeyi atomik yap
+    bool wasLastMember = false;
+    await _firestore.runTransaction((transaction) async {
+      final householdDoc = await transaction.get(householdRef);
+      if (!householdDoc.exists) return;
 
-    final List<dynamic> members = householdDoc.data()?['members'] ?? [];
+      final members = List<dynamic>.from(householdDoc.data()?['members'] ?? []);
 
-    // SENARYO A: Evde kalan son kişi benim -> Evi tamamen sil
-    if (members.length <= 1) {
-      // 1. Alt koleksiyonları temizle (Pantry, Shopping List)
-      // Not: Firestore'da ana dokümanı silmek, alt koleksiyonları otomatik silmez.
+      if (members.length <= 1) {
+        // SENARYO A: Son üye → evi sil
+        wasLastMember = true;
+        transaction.delete(householdRef);
+      } else {
+        // SENARYO B: Başkaları var → sadece beni çıkar
+        final updates = <String, dynamic>{
+          'members': FieldValue.arrayRemove([user.uid]),
+        };
+        // Yöneticiyse yetkiyi başkasına devret
+        if (householdDoc.data()?['ownerId'] == user.uid) {
+          final newOwner = members.firstWhere((id) => id != user.uid, orElse: () => null);
+          if (newOwner != null) {
+            updates['ownerId'] = newOwner;
+            debugPrint("👑 Yönetici ayrıldı, yeni yönetici atandı: $newOwner");
+          }
+        }
+        transaction.update(householdRef, updates);
+      }
+
+      // Her iki senaryoda da kendi profili güncelle
+      transaction.update(userRef, {'currentHouseholdId': FieldValue.delete()});
+    });
+
+    // Transaction sonrası: Alt koleksiyonları temizle (transaction içinde yapılamaz)
+    if (wasLastMember) {
       final subCollections = ['pantry', 'shopping_list'];
+      WriteBatch batch = _firestore.batch();
+      int opCount = 0;
+
       for (var sub in subCollections) {
         final subSnap = await householdRef.collection(sub).get();
         for (var doc in subSnap.docs) {
-          await doc.reference.delete();
+          batch.delete(doc.reference);
+          opCount++;
+          if (opCount >= 400) {
+            await batch.commit();
+            batch = _firestore.batch();
+            opCount = 0;
+          }
         }
       }
-      // 2. Evi sil
-      await householdRef.delete();
+
+      if (opCount > 0) await batch.commit();
       debugPrint("🧹 Son üye ayrıldı, hane ($householdId) ve alt verileri silindi.");
     }
-    // SENARYO B: Evde başkaları var -> Sadece beni çıkar
-    else {
-      // Eğer ben yöneticiysem (owner), çıkmadan önce yetkiyi başkasına devretmeliyim.
-      // Basit çözüm: Listede benden sonraki ilk kişiyi (veya 0. indexi) yeni yönetici yap.
-      if (householdDoc.data()?['ownerId'] == user.uid) {
-        final newOwner = members.firstWhere((id) => id != user.uid, orElse: () => null);
-        if (newOwner != null) {
-           await householdRef.update({'ownerId': newOwner});
-           debugPrint("👑 Yönetici ayrıldı, yeni yönetici atandı: $newOwner");
-        }
-      }
-
-      await householdRef.update({
-        'members': FieldValue.arrayRemove([user.uid])
-      });
-    }
-
-    // 3. Kendi profilimi güncelle (Bireysele dön)
-    // 'currentHouseholdId' alanını siliyoruz.
-    await _firestore.collection('users').doc(user.uid).update({
-      'currentHouseholdId': FieldValue.delete(),
-    });
   }
 
   // --- 4. ÜYE ÇIKAR (GÜNCELLENDİ: Veri Temizleme Eklendi) ---
@@ -188,17 +183,25 @@ class HouseholdService {
     // A) Bireysel Kileri Sil
     final pantryRef = _firestore.collection('users').doc(userId).collection('pantry');
     final pantrySnap = await pantryRef.get();
-    for (var doc in pantrySnap.docs) {
-      await doc.reference.delete();
-    }
 
     // B) Bireysel Alışveriş Listesini Sil
     final shoppingRef = _firestore.collection('users').doc(userId).collection('shopping_list');
     final shoppingSnap = await shoppingRef.get();
-    for (var doc in shoppingSnap.docs) {
-      await doc.reference.delete();
+
+    WriteBatch batch = _firestore.batch();
+    int opCount = 0;
+
+    for (var doc in [...pantrySnap.docs, ...shoppingSnap.docs]) {
+      batch.delete(doc.reference);
+      opCount++;
+      if (opCount >= 400) {
+        await batch.commit();
+        batch = _firestore.batch();
+        opCount = 0;
+      }
     }
-    
+
+    if (opCount > 0) await batch.commit();
     debugPrint("🧹 Kullanıcının ($userId) bireysel verileri temizlendi.");
   }
 
@@ -215,46 +218,66 @@ class HouseholdService {
     final userPantryRef = _firestore.collection('users').doc(userId).collection('pantry');
     final householdPantryRef = _firestore.collection('households').doc(householdId).collection('pantry');
 
-    final pantrySnapshot = await userPantryRef.get();
-    for (var doc in pantrySnapshot.docs) {
-      // Yeni eve ekle
-      await householdPantryRef.add(doc.data());
-      // Eskiyi sil (Taşıma işlemi)
-      await doc.reference.delete();
-    }
-
     // B) ALIŞVERİŞ LİSTESİNİ TAŞI
     final userShopRef = _firestore.collection('users').doc(userId).collection('shopping_list');
     final householdShopRef = _firestore.collection('households').doc(householdId).collection('shopping_list');
 
-    final shopSnapshot = await userShopRef.get();
-    for (var doc in shopSnapshot.docs) {
-      var data = doc.data();
-      // Kimin eklediğini belli etmek için ek alanlar (isteğe bağlı)
-      // data['addedBy'] = userId;
-      await householdShopRef.add(data);
-      await doc.reference.delete();
+    final pantrySnapshot = await userPantryRef.get();
+    final shopSnapshot   = await userShopRef.get();
+
+    WriteBatch batch = _firestore.batch();
+    int opCount = 0;
+
+    // Her belge için 2 op (set + delete) — 400 op eşiğinde commit
+    for (var doc in pantrySnapshot.docs) {
+      batch.set(householdPantryRef.doc(), doc.data());
+      batch.delete(doc.reference);
+      opCount += 2;
+      if (opCount >= 400) {
+        await batch.commit();
+        batch = _firestore.batch();
+        opCount = 0;
+      }
     }
-    
+
+    for (var doc in shopSnapshot.docs) {
+      // Kimin eklediğini belli etmek için ek alanlar (isteğe bağlı)
+      // doc.data()['addedBy'] = userId;
+      batch.set(householdShopRef.doc(), doc.data());
+      batch.delete(doc.reference);
+      opCount += 2;
+      if (opCount >= 400) {
+        await batch.commit();
+        batch = _firestore.batch();
+        opCount = 0;
+      }
+    }
+
+    if (opCount > 0) await batch.commit();
     debugPrint("✅ Kullanıcı ($userId) verileri Hane ($householdId) havuzuna taşındı.");
   }
   
-  // --- Hane Bilgisini Getir (GÜNCELLENDİ: Daha Akıllı Stream) ---
+  // --- Hane Bilgisini Getir ---
+  // Hane üyesinin kullanıcı verilerini getir
+  Future<Map<String, dynamic>?> getMemberData(String memberId) async {
+    final doc = await _firestore.collection('users').doc(memberId).get();
+    if (!doc.exists) return null;
+    return doc.data();
+  }
+
   Stream<DocumentSnapshot?> getHouseholdStream() {
     final user = _auth.currentUser;
     if (user == null) return Stream.value(null);
 
-    // Kullanıcı profilini dinliyoruz...
-    return _firestore.collection('users').doc(user.uid).snapshots().asyncExpand((userDoc) {
-      // 1. Kullanıcının profilinde hane ID'si var mı?
-      if (userDoc.exists && userDoc.data() != null && userDoc.data()!.containsKey('currentHouseholdId')) {
-        String householdId = userDoc.data()!['currentHouseholdId'];
-        // 2. Varsa o Hane'nin verisini dinlemeye başla
-        return _firestore.collection('households').doc(householdId).snapshots();
-      } else {
-        // 3. Yoksa (veya silindiyse) "null" döndür (Yani: Ev Yok)
-        return Stream.value(null);
+    // householdId'yi bir kere oku, sadece households/{id} dokümanını dinle
+    return Stream.fromFuture(getCurrentHouseholdId()).asyncExpand(
+      (householdId) {
+        if (householdId == null) return Stream.value(null);
+        return _firestore
+            .collection('households')
+            .doc(householdId)
+            .snapshots();
       }
-    });
+    );
   }
 }

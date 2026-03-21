@@ -66,7 +66,7 @@ class RecipeImporterService {
     const String apiKey = Secrets.geminiApiKey;
     
     final url = Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=$apiKey');
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey');
 
     final headers = {'Content-Type': 'application/json'};
 
@@ -121,6 +121,16 @@ class RecipeImporterService {
 
     try {
       final response = await http.post(url, headers: headers, body: body);
+
+      if (response.statusCode == 429) {
+        throw Exception('Günlük AI limitin doldu. Yarın tekrar dene.');
+      }
+      if (response.statusCode == 400) {
+        throw Exception('Fotoğraf okunamadı. Daha net bir görüntü dene.');
+      }
+      if (response.statusCode == 503) {
+        throw Exception('AI servisi şu an meşgul. Birkaç dakika sonra tekrar dene.');
+      }
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);

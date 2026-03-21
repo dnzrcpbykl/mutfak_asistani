@@ -6,7 +6,7 @@ import 'package:flutter/services.dart'; // Panoya kopyalamak için
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'household_service.dart';
 import 'dart:convert';
-// En üste ekleyin
+import 'package:share_plus/share_plus.dart';
 
 class HouseholdScreen extends StatefulWidget {
   const HouseholdScreen({super.key});
@@ -21,10 +21,11 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
 
   // --- AİLE OLUŞTURMA DİYALOGU ---
   void _showCreateDialog() {
+    final messenger = ScaffoldMessenger.of(context);
     final nameController = TextEditingController();
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dlgCtx) => AlertDialog(
         title: const Text("Yeni Bir Hane Oluştur 🏠"),
         content: TextField(
           controller: nameController,
@@ -34,23 +35,21 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("İptal")),
+          TextButton(onPressed: () => Navigator.pop(dlgCtx), child: const Text("İptal")),
           ElevatedButton(
             onPressed: () async {
               if (nameController.text.trim().isEmpty) return;
-              Navigator.pop(context);
-              
+              Navigator.pop(dlgCtx);
+
               setState(() => _isLoading = true);
               try {
                 await _householdService.createHousehold(nameController.text.trim());
                 if (mounted) {
-                  // ignore: use_build_context_synchronously
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Hane oluşturuldu!")));
+                  messenger.showSnackBar(const SnackBar(content: Text("Hane oluşturuldu!")));
                 }
               } catch (e) {
                 if (mounted) {
-                  // ignore: use_build_context_synchronously
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata: $e"), backgroundColor: Colors.red));
+                  messenger.showSnackBar(SnackBar(content: Text("Hata: $e"), backgroundColor: Colors.red));
                 }
               } finally {
                 if (mounted) setState(() => _isLoading = false);
@@ -65,10 +64,11 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
 
   // --- AİLEYE KATILMA DİYALOGU ---
   void _showJoinDialog() {
+    final messenger = ScaffoldMessenger.of(context);
     final codeController = TextEditingController();
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dlgCtx) => AlertDialog(
         title: const Text("Bir Haneye Katıl 🔑"),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -87,37 +87,29 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("İptal")),
+          TextButton(onPressed: () => Navigator.pop(dlgCtx), child: const Text("İptal")),
           ElevatedButton(
             onPressed: () async {
               final code = codeController.text.trim();
               if (code.isEmpty) return;
-              
-              // Önce pencereyi kapat, sonra işleme başla (Context güvenliği için)
-              Navigator.pop(context);
 
+              Navigator.pop(dlgCtx);
               setState(() => _isLoading = true);
-              
+
               try {
                 await _householdService.joinHousehold(code);
-                
-                // İşlem bittiğinde widget hala ekranda mı kontrol et
                 if (mounted) {
-                  // ignore: use_build_context_synchronously
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  messenger.showSnackBar(
                     const SnackBar(content: Text("Aileye katıldın! 🎉"), backgroundColor: Colors.green)
                   );
                 }
               } catch (e) {
-                // Hata olduğunda widget hala ekranda mı kontrol et
                 if (mounted) {
-                  // ignore: use_build_context_synchronously
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  messenger.showSnackBar(
                     SnackBar(content: Text("Hata: ${e.toString().replaceAll('Exception:', '')}"), backgroundColor: Colors.red)
                   );
                 }
               } finally {
-                // Yükleniyor durumunu kapatırken de kontrol et
                 if (mounted) setState(() => _isLoading = false);
               }
             },
@@ -323,6 +315,15 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
+                  IconButton(
+                    icon: const Icon(Icons.share),
+                    tooltip: "Davet Kodunu Paylaş",
+                    onPressed: () {
+                      Share.share(
+                        'Nevale uygulamasında aile grubuma katıl!\nDavet kodun: $inviteCode',
+                      );
+                    },
+                  ),
                   const Text("Bu kodu ailenle paylaşarak aynı kileri yönetebilirsiniz.", style: TextStyle(fontSize: 11, color: Colors.grey)),
                 ],
               ),
@@ -345,18 +346,20 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
             itemBuilder: (context, index) {
               final memberId = members[index];
               
-              return FutureBuilder<DocumentSnapshot>(
-                future: FirebaseFirestore.instance.collection('users').doc(memberId).get(),
+              return FutureBuilder<Map<String, dynamic>?>(
+                future: _householdService.getMemberData(memberId),
                 builder: (context, snapshot) {
                   String memberName = "Yükleniyor...";
                   ImageProvider? profileImage; // Resim Değişkeni
 
-                  if (snapshot.hasData && snapshot.data!.exists) {
-                    final userData = snapshot.data!.data() as Map<String, dynamic>;
+                  if (snapshot.hasData && snapshot.data != null) {
+                    final userData = snapshot.data!;
                     memberName = "${userData['name']} ${userData['surname'] ?? ''}";
-                    
-                    // Base64 Resim Çözme
-                    if (userData['profileImage'] != null && userData['profileImage'].toString().isNotEmpty) {
+
+                    // Resim: önce Storage URL, yoksa eski base64
+                    if (userData['profileImageUrl'] != null && userData['profileImageUrl'].toString().isNotEmpty) {
+                      profileImage = NetworkImage(userData['profileImageUrl']);
+                    } else if (userData['profileImage'] != null && userData['profileImage'].toString().isNotEmpty) {
                       try {
                         profileImage = MemoryImage(base64Decode(userData['profileImage']));
                       } catch (e) {
@@ -387,9 +390,10 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
                       
                       // --- YÖNETİCİ MENÜSÜ ---
                       onTap: (amIOwner && !isMe) ? () {
+                        final messenger = ScaffoldMessenger.of(context);
                         showModalBottomSheet(
                           context: context,
-                          builder: (context) => Column(
+                          builder: (sheetCtx) => Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               ListTile(
@@ -397,11 +401,10 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
                                 title: const Text("Yöneticiliği Devret"),
                                 subtitle: const Text("Tüm yetkileri bu kişiye verirsin."),
                                 onTap: () async {
-                                  Navigator.pop(context);
+                                  Navigator.pop(sheetCtx);
                                   await _householdService.transferOwnership(householdId, memberId);
                                   if (mounted) {
-                                    // ignore: use_build_context_synchronously
-                                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Yöneticilik devredildi.")));
+                                    messenger.showSnackBar(const SnackBar(content: Text("Yöneticilik devredildi.")));
                                   }
                                 },
                               ),
@@ -410,11 +413,10 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
                                 title: const Text("Haneden Çıkar"),
                                 subtitle: const Text("Bu kişinin erişimi kesilir."),
                                 onTap: () async {
-                                  Navigator.pop(context);
+                                  Navigator.pop(sheetCtx);
                                   await _householdService.removeMember(householdId, memberId);
                                   if (mounted) {
-                                    // ignore: use_build_context_synchronously
-                                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Üye çıkarıldı."), backgroundColor: Colors.red));
+                                    messenger.showSnackBar(const SnackBar(content: Text("Üye çıkarıldı."), backgroundColor: Colors.red));
                                   }
                                 },
                               ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
+import 'package:provider/provider.dart';
 import 'shopping_service.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../core/widgets/empty_state_widget.dart';
@@ -21,13 +22,20 @@ class ShoppingListView extends StatefulWidget {
 }
 
 class _ShoppingListViewState extends State<ShoppingListView> with AutomaticKeepAliveClientMixin {
-  final ShoppingService _service = ShoppingService();
-  
+  late final ShoppingService _service;
+
   // --- YENİ SERVİS ---
-  final PantryService _pantryService = PantryService(); 
+  late final PantryService _pantryService;
 
   @override
   bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _service = context.read<ShoppingService>();
+    _pantryService = context.read<PantryService>();
+  }
 
   void _showAddProductSheet() {
     showModalBottomSheet(
@@ -173,6 +181,7 @@ class _ShoppingListViewState extends State<ShoppingListView> with AutomaticKeepA
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("İptal")),
               ElevatedButton(
                 onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
                   Navigator.pop(ctx);
                   final newItem = PantryItem(
                     id: '', 
@@ -193,8 +202,7 @@ class _ShoppingListViewState extends State<ShoppingListView> with AutomaticKeepA
                   await _pantryService.addPantryItem(newItem);
                   await _service.deleteItem(item['id']);
                   if (mounted) {
-                    // ignore: use_build_context_synchronously
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    messenger.showSnackBar(
                       SnackBar(content: Text("$cleanName kilere taşındı!"), backgroundColor: Colors.green),
                     );
                   }
@@ -252,15 +260,14 @@ class _ShoppingListViewState extends State<ShoppingListView> with AutomaticKeepA
         final bool hasCompletedItems = items.any((item) => item['isCompleted'] == true);
 
         return Scaffold(
-          floatingActionButton: Padding(
-            padding: EdgeInsets.only(bottom: 80.0 + MediaQuery.of(context).padding.bottom),
-            child: FloatingActionButton.extended(
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          floatingActionButton: FloatingActionButton.extended(
+              heroTag: 'shopping_fab',
               onPressed: _showAddProductSheet,
               backgroundColor: colorScheme.primary,
               foregroundColor: colorScheme.onPrimary,
               icon: const Icon(Icons.add_shopping_cart),
               label: const Text("Ürün Ekle"),
-            ),
           ),
           body: Column(
             children: [
@@ -282,10 +289,10 @@ class _ShoppingListViewState extends State<ShoppingListView> with AutomaticKeepA
                             icon: const Icon(Icons.playlist_remove, color: Colors.orange),
                             tooltip: "Tamamlananları Sil",
                             onPressed: () async {
+                              final messenger = ScaffoldMessenger.of(context);
                               await _service.clearCompleted();
                               if (mounted) {
-                                // ignore: use_build_context_synchronously
-                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Tamamlananlar silindi.")));
+                                messenger.showSnackBar(const SnackBar(content: Text("Tamamlananlar silindi.")));
                               }
                             },
                           ),
@@ -308,8 +315,8 @@ class _ShoppingListViewState extends State<ShoppingListView> with AutomaticKeepA
                 child: items.isEmpty
                     ? const EmptyStateWidget(
                         icon: Icons.shopping_cart_outlined,
-                        message: "Sepetin Bomboş!",
-                        subMessage: "Haydi, alacaklarını eklemeye başla.",
+                        message: "Alışveriş listen boş",
+                        subMessage: "Eksik malzemeleri tarif ekranından\notomatik ekleyebilirsin.",
                       )
                     : ListView.builder(
                         itemCount: items.length,
@@ -459,19 +466,36 @@ class ProductSearchSheet extends StatefulWidget {
 
 class _ProductSearchSheetState extends State<ProductSearchSheet> {
   final TextEditingController _searchController = TextEditingController();
-  final MarketService _marketService = MarketService();
-  final ShoppingService _shoppingService = ShoppingService();
-  
+  late final MarketService _marketService;
+  late final ShoppingService _shoppingService;
+
   List<Map<String, dynamic>> _searchResults = [];
   final List<Map<String, dynamic>> _pendingItems = [];
   bool _isSearching = false;
   Timer? _debounce;
 
+  @override
+  void initState() {
+    super.initState();
+    _marketService = context.read<MarketService>();
+    _shoppingService = context.read<ShoppingService>();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
 
   void _onSearchChanged(String query) {
-    if (_debounce?.isActive ?? false) _debounce!.cancel();
+    if (_debounce?.isActive ?? false) {
+      _debounce!.cancel();
+    }
     _debounce = Timer(const Duration(milliseconds: 400), () {
-      if (query.trim().length >= 2) _performSearch(query);
+      if (query.trim().length >= 2) {
+        _performSearch(query);
+      }
     });
   }
 

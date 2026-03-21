@@ -1,19 +1,20 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 class AdService {
   RewardedAd? _rewardedAd;
   bool _isAdLoaded = false;
 
-  // TEST ID'leri (Sabit)
+  // AdMob ID'leri .env dosyasından okunur
   final String _rewardedAdUnitId = Platform.isAndroid
-      ? 'ca-app-pub-3940256099942544/5224354917' 
-      : 'ca-app-pub-3940256099942544/1712485313';
+      ? dotenv.env['ADMOB_REWARDED_ANDROID'] ?? 'ca-app-pub-3940256099942544/5224354917'
+      : dotenv.env['ADMOB_REWARDED_IOS'] ?? 'ca-app-pub-3940256099942544/1712485313';
 
   final String _bannerAdUnitId = Platform.isAndroid
-      ? 'ca-app-pub-3940256099942544/6300978111' // Android Test Banner
-      : 'ca-app-pub-3940256099942544/2934735716'; // iOS Test Banner
+      ? dotenv.env['ADMOB_BANNER_ANDROID'] ?? 'ca-app-pub-3940256099942544/6300978111'
+      : dotenv.env['ADMOB_BANNER_IOS'] ?? 'ca-app-pub-3940256099942544/2934735716';
 
   // --- MEVCUT REWARDED AD KODLARI (AYNEN KALIYOR) ---
   void loadRewardedAd() {

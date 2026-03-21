@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../pantry/add_pantry_item_screen.dart';
 import '../pantry/pantry_service.dart';
@@ -93,11 +94,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         ],
       ),
 
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: ValueListenableBuilder<int>(
         valueListenable: HomeScreen.tabChangeNotifier,
         builder: (context, value, child) {
           return value == 0
             ? FloatingActionButton(
+                heroTag: 'pantry_fab',
                 backgroundColor: colorScheme.primary,
                 foregroundColor: colorScheme.onPrimary, 
                 onPressed: () {
@@ -123,8 +126,8 @@ class PantryTab extends StatefulWidget {
 }
 
 class _PantryTabState extends State<PantryTab> with AutomaticKeepAliveClientMixin {
-  final PantryService _pantryService = PantryService();
-  final AdService _adService = AdService(); // REKLAM SERVİSİ
+  late final PantryService _pantryService;
+  late final AdService _adService; // REKLAM SERVİSİ
   late Stream<List<PantryItem>> _pantryStream;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = "";
@@ -151,6 +154,8 @@ class _PantryTabState extends State<PantryTab> with AutomaticKeepAliveClientMixi
   @override
   void initState() {
     super.initState();
+    _pantryService = context.read<PantryService>();
+    _adService = context.read<AdService>();
     _pantryStream = _pantryService.getPantryItems();
     _searchController.addListener(() {
       setState(() {
@@ -410,10 +415,11 @@ class _PantryTabState extends State<PantryTab> with AutomaticKeepAliveClientMixi
     String selectedCategory = _normalizeCategory(item.category);
     if (!_categories.contains(selectedCategory)) selectedCategory = "Diğer";
 
+    final nav = Navigator.of(context);
     showDialog(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) {
+      builder: (dlgCtx) => StatefulBuilder(
+        builder: (dlgCtx, setDialogState) {
           return AlertDialog(
             backgroundColor: Theme.of(context).cardTheme.color,
             title: const Text("Ürünü Düzenle"),
@@ -510,27 +516,24 @@ class _PantryTabState extends State<PantryTab> with AutomaticKeepAliveClientMixi
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(context), child: const Text("İptal")),
+              TextButton(onPressed: () => nav.pop(), child: const Text("İptal")),
               ElevatedButton(
                 onPressed: () async {
                   final newName = nameController.text.trim();
                   final newQty = double.tryParse(quantityController.text.replaceAll(',', '.')) ?? item.quantity;
-                  final newPiece = int.tryParse(pieceCountController.text) ?? 1; 
+                  final newPiece = int.tryParse(pieceCountController.text) ?? 1;
 
                   if (newName.isNotEmpty && newQty > 0) {
                     await _pantryService.updatePantryItemDetails(
                       itemId: item.id,
                       name: newName,
                       quantity: newQty,
-                      unit: selectedUnit, // TextController yerine değişkenden alıyoruz
+                      unit: selectedUnit,
                       expirationDate: tempDate,
-                      category: selectedCategory, 
-                      pieceCount: newPiece, 
+                      category: selectedCategory,
+                      pieceCount: newPiece,
                     );
-                    if (mounted) {
-                      // ignore: use_build_context_synchronously
-                      Navigator.pop(context);
-                    }
+                    nav.pop();
                   }
                 },
                 child: const Text("Kaydet"),
@@ -638,6 +641,31 @@ class _PantryTabState extends State<PantryTab> with AutomaticKeepAliveClientMixi
     if (filteredItems.isEmpty) {
       if (_searchQuery.isNotEmpty) {
         return const EmptyStateWidget(icon: Icons.search_off, message: "Sonuç Bulunamadı", subMessage: "Farklı bir kelime deneyebilirsin.");
+      }
+      if (category == "Tümü") {
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            EmptyStateWidget(icon: Icons.kitchen, message: "$category Rafı Boş", subMessage: "Fişini tarat ya da elle ekle, kiler dolsun!"),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddPantryItemScreen())),
+                  icon: const Icon(Icons.document_scanner),
+                  label: const Text("Fiş Tarat"),
+                ),
+                const SizedBox(width: 12),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddPantryItemScreen())),
+                  icon: const Icon(Icons.add),
+                  label: const Text("Elle Ekle"),
+                ),
+              ],
+            ),
+          ],
+        );
       }
       return EmptyStateWidget(icon: Icons.kitchen, message: "$category Rafı Boş", subMessage: "Sağ alttaki (+) butonuyla ürün ekleyebilirsin.");
     }

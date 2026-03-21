@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/models/ingredient.dart';
 import '../../core/models/pantry_item.dart';
 import 'pantry_service.dart';
-import 'barcode_service.dart'; 
 import '../ocr/ocr_service.dart';
 import '../ocr/scanned_products_screen.dart';
 
@@ -37,12 +37,15 @@ class _AddPantryItemScreenState extends State<AddPantryItemScreen> {
   List<Ingredient> _searchResults = [];
   Ingredient? _selectedIngredient;
 
-  final PantryService _pantryService = PantryService();
+  late final PantryService _pantryService;
   final OCRService _ocrService = OCRService();
-  // ignore: unused_field
-  final BarcodeService _barcodeService = BarcodeService(); 
-  
   bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pantryService = context.read<PantryService>();
+  }
 
   @override
   void dispose() {
@@ -128,7 +131,7 @@ class _AddPantryItemScreenState extends State<AddPantryItemScreen> {
         Navigator.of(context).pop();
 
       } catch (e) {
-        if (mounted) return;
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata: ${e.toString()}")));
       } finally {
         if (context.mounted) setState(() => _isLoading = false);
@@ -136,7 +139,6 @@ class _AddPantryItemScreenState extends State<AddPantryItemScreen> {
     }
   }
 
-  // --- Resim Kaynağı Seçimi (Kamera/Galeri) ---
   void _showImageSourceSheet() {
     final colorScheme = Theme.of(context).colorScheme;
     showModalBottomSheet(
@@ -150,13 +152,33 @@ class _AddPantryItemScreenState extends State<AddPantryItemScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text("Fiş Yükleme Yöntemi", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colorScheme.onSurface)),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: colorScheme.primary.withAlpha(25),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.lightbulb_outline, size: 16),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        "İpucu: Fişi düz tut, tüm satırlar görünsün, iyi aydınlatılmış olsun.",
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               ListTile(
                 leading: const Icon(Icons.camera_alt, color: Colors.blue),
                 title: const Text("Kamera"),
-                onTap: () { 
-                  Navigator.pop(context); 
-                  _processImage(ImageSource.camera); 
+                onTap: () {
+                  Navigator.pop(context);
+                  _processImage(ImageSource.camera);
                 },
               ),
               ListTile(
@@ -206,8 +228,32 @@ class _AddPantryItemScreenState extends State<AddPantryItemScreen> {
             ),
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: const Text("Gıda ürünü bulunamadı."), backgroundColor: Theme.of(context).colorScheme.error),
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text("Fiş Okunamadı"),
+              content: const Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text("Daha iyi sonuç için:", style: TextStyle(fontWeight: FontWeight.bold)),
+                  SizedBox(height: 8),
+                  Text("• Fişi düz ve aydınlık bir yüzeye koy"),
+                  Text("• Tüm satırlar görüntüde olsun"),
+                  Text("• Buruşuk veya solmuş fişlerde sorun yaşanabilir"),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text("Tekrar Dene"),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text("Elle Ekle"),
+                ),
+              ],
+            ),
           );
         }
       } catch (e) {

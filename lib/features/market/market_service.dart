@@ -26,9 +26,9 @@ class MarketService {
   }
 
   // --- 2. FİYAT KAYDETME ---
-  Future<void> addPriceInfo(String ingredientName, String marketName, double price, DateTime receiptDate) async {
+  Future<void> addPriceInfo(String ingredientName, String marketName, double price, DateTime receiptDate, {WriteBatch? batch}) async {
     final normalizedTitle = _normalizeForSearch(ingredientName);
-    
+
     final query = await _firestore.collection('market_prices')
         .where('normalizedTitle', isEqualTo: normalizedTitle)
         .limit(1)
@@ -36,9 +36,9 @@ class MarketService {
 
     final newMarketEntry = {
       'marketName': marketName,
-      'branchName': 'Fiş Taraması', 
+      'branchName': 'Fiş Taraması',
       'price': price,
-      'unitPriceText': '', 
+      'unitPriceText': '',
     };
 
     if (query.docs.isNotEmpty) {
@@ -46,12 +46,12 @@ class MarketService {
       final data = doc.data();
 
       Timestamp? lastUpdateTs = data['updatedAt'];
-      DateTime lastUpdate = lastUpdateTs?.toDate() ?? DateTime(2000); 
+      DateTime lastUpdate = lastUpdateTs?.toDate() ?? DateTime(2000);
 
-      if (receiptDate.isBefore(lastUpdate)) return; 
+      if (receiptDate.isBefore(lastUpdate)) return;
 
       List<dynamic> markets = List.from(data['markets'] ?? []);
-      int existingIndex = markets.indexWhere((m) => 
+      int existingIndex = markets.indexWhere((m) =>
           (m['marketName'] ?? '').toString().toLowerCase() == marketName.toLowerCase());
 
       if (existingIndex != -1) {
@@ -60,21 +60,31 @@ class MarketService {
         markets.add(newMarketEntry);
       }
 
-      await doc.reference.update({
+      final updateData = {
         'markets': markets,
         'updatedAt': Timestamp.fromDate(receiptDate),
-      });
+      };
+      if (batch != null) {
+        batch.update(doc.reference, updateData);
+      } else {
+        await doc.reference.update(updateData);
+      }
 
     } else {
-      await _firestore.collection('market_prices').add({
-        'title': ingredientName, 
+      final newData = {
+        'title': ingredientName,
         'normalizedTitle': normalizedTitle,
         'category': 'Genel',
         'imageUrl': '',
-        'markets': [newMarketEntry], 
+        'markets': [newMarketEntry],
         'updatedAt': Timestamp.fromDate(receiptDate),
         'source': 'user_scan',
-      });
+      };
+      if (batch != null) {
+        batch.set(_firestore.collection('market_prices').doc(), newData);
+      } else {
+        await _firestore.collection('market_prices').add(newData);
+      }
     }
   }
 

@@ -17,8 +17,31 @@ import 'statistics_screen.dart';
 import 'household_screen.dart'; // Aile ekranı
 import 'premium_screen.dart'; // Premium ekranı
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  Future<DocumentSnapshot>? _userDataFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshUserData();
+  }
+
+  void _refreshUserData() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      _userDataFuture = FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+    }
+  }
 
   Future<void> _cikisYap(BuildContext context) async {
     try {
@@ -47,9 +70,8 @@ class ProfileScreen extends StatelessWidget {
       appBar: AppBar(title: const Text("Profil")),
       body: SingleChildScrollView(
         child: Center(
-          child: StreamBuilder<DocumentSnapshot>(
-            // Kullanıcı verilerini anlık dinliyoruz (Resim değişince hemen güncellensin)
-            stream: FirebaseFirestore.instance.collection('users').doc(user?.uid).snapshots(),
+          child: FutureBuilder<DocumentSnapshot>(
+            future: _userDataFuture,
             builder: (context, snapshot) {
               // Varsayılanlar
               String displayName = user?.email ?? "Misafir";
@@ -64,8 +86,10 @@ class ProfileScreen extends StatelessWidget {
                 if (data['name'] != null) {
                   displayName = "${data['name']} ${data['surname'] ?? ''}";
                 }
-                // Resim Çözme (Base64 to Image)
-                if (data['profileImage'] != null && data['profileImage'].toString().isNotEmpty) {
+                // Resim: önce Storage URL, yoksa eski base64 (geriye dönük uyumluluk)
+                if (data['profileImageUrl'] != null && data['profileImageUrl'].toString().isNotEmpty) {
+                  profileImage = NetworkImage(data['profileImageUrl']);
+                } else if (data['profileImage'] != null && data['profileImage'].toString().isNotEmpty) {
                   try {
                     profileImage = MemoryImage(base64Decode(data['profileImage']));
                   } catch (e) {
@@ -83,9 +107,9 @@ class ProfileScreen extends StatelessWidget {
                   GestureDetector(
                     onTap: () {
                       Navigator.push(
-                        context, 
+                        context,
                         MaterialPageRoute(builder: (context) => const EditProfileScreen())
-                      );
+                      ).then((_) => setState(() => _refreshUserData()));
                     },
                     child: Column(
                       children: [
@@ -156,7 +180,8 @@ class ProfileScreen extends StatelessWidget {
                           )
                         else
                           ElevatedButton.icon(
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const PremiumScreen())),
+                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const PremiumScreen()))
+                                .then((_) => setState(() => _refreshUserData())),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.amber,
                               foregroundColor: Colors.black,
@@ -168,11 +193,6 @@ class ProfileScreen extends StatelessWidget {
                           ),
                         // ----------------------------------------------
                         
-                        const SizedBox(height: 8),
-                        const Text(
-                          "Profili Düzenle", 
-                          style: TextStyle(color: Colors.blue, fontSize: 14, fontWeight: FontWeight.w500)
-                        ),
                       ],
                     ),
                   ),
@@ -285,21 +305,24 @@ class ProfileScreen extends StatelessWidget {
     required Color textColor,
     required Color borderColor,
   }) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
-      decoration: BoxDecoration(
-        color: tileColor,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: borderColor),
-        boxShadow: tileColor == Colors.white 
-            ? [BoxShadow(color: Colors.grey.withAlpha((0.1 * 255).round()), blurRadius: 5, offset: const Offset(0, 2))]
-            : []
-      ),
-      child: ListTile(
-        leading: Icon(icon, color: color),
-        title: Text(title, style: TextStyle(color: textColor)),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
-        onTap: onTap,
+    return Material(
+      color: tileColor,
+      borderRadius: BorderRadius.circular(15),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: borderColor),
+          boxShadow: tileColor == Colors.white
+              ? [BoxShadow(color: Colors.grey.withAlpha((0.1 * 255).round()), blurRadius: 5, offset: const Offset(0, 2))]
+              : []
+        ),
+        child: ListTile(
+          leading: Icon(icon, color: color),
+          title: Text(title, style: TextStyle(color: textColor)),
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+          onTap: onTap,
+        ),
       ),
     );
   }

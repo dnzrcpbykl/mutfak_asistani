@@ -55,6 +55,8 @@
 		<string>Market fişlerini tarayarak kilerinize ürün ekleyebilmeniz için kameraya erişim izni gereklidir.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Galerinizdeki fiş fotoğraflarını tarayıp ürünleri ekleyebilmeniz için galeri erişimi gereklidir.</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>Sesli tarif takibi özelliği için mikrofon kullanılır.</string>
 		<key>NSUserTrackingUsageDescription</key>
 		<string>Size ilgi alanlarınıza uygun kişiselleştirilmiş reklamlar gösterebilmek için izniniz gereklidir.</string>
 		<key>UIViewControllerBasedStatusBarAppearance</key>

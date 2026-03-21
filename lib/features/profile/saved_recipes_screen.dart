@@ -1,33 +1,24 @@
 // lib/features/profile/saved_recipes_screen.dart
-import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../recipes/recipe_service.dart';
 
 class SavedRecipesScreen extends StatelessWidget {
   const SavedRecipesScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-
-    if (user == null) {
-      return const Scaffold(body: Center(child: Text("Oturum açmalısınız.")));
-    }
+    final recipeService = context.read<RecipeService>();
 
     return Scaffold(
       appBar: AppBar(
         title: const Text("Favori Tariflerim"),
-        backgroundColor: Colors.orange,
-        foregroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
       ),
       body: StreamBuilder<QuerySnapshot>(
-        // Sadece bu kullanıcının kaydettiği tarifleri getir
-        stream: FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .collection('saved_recipes')
-            .orderBy('savedAt', descending: true) // En son eklenen en üstte
-            .snapshots(),
+        stream: recipeService.getSavedRecipesStream(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -67,8 +58,8 @@ class SavedRecipesScreen extends StatelessWidget {
                     child: Icon(Icons.restaurant, color: Colors.white),
                   ),
                   title: Text(
-                    data['name'] ?? 'İsimsiz Tarif', 
-                    style: const TextStyle(fontWeight: FontWeight.bold)
+                    data['name'] ?? 'İsimsiz Tarif',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text("${data['category'] ?? 'Genel'} • ${data['difficulty'] ?? 'Orta'}"),
                   children: [
@@ -83,18 +74,11 @@ class SavedRecipesScreen extends StatelessWidget {
                           const Text("Yapılışı:", style: TextStyle(fontWeight: FontWeight.bold)),
                           Text(data['instructions'] ?? ''),
                           const SizedBox(height: 10),
-                          // SİLME BUTONU
                           Align(
                             alignment: Alignment.centerRight,
                             child: TextButton.icon(
                               onPressed: () async {
-                                await FirebaseFirestore.instance
-                                    .collection('users')
-                                    .doc(user.uid)
-                                    .collection('saved_recipes')
-                                    .doc(docId)
-                                    .delete();
-                                
+                                await recipeService.deleteSavedRecipe(docId);
                                 if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(content: Text("Favorilerden kaldırıldı.")),

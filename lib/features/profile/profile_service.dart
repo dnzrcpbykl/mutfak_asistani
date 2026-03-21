@@ -1,7 +1,10 @@
-import 'dart:convert'; // Base64 için gerekli
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ProfileService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -9,11 +12,56 @@ class ProfileService {
 
   User? get currentUser => _auth.currentUser;
 
+  // FCM token'ı arka planda kaydeder — iOS'ta APNS hazır olmayabilir, retry eklenmiştir
+  Future<void> saveFcmToken() async {
+    try {
+      String? token;
+      for (int i = 0; i < 3; i++) {
+        try {
+          token = await FirebaseMessaging.instance.getToken();
+          break;
+        } catch (e) {
+          debugPrint('FCM token denemesi $i: $e');
+          await Future.delayed(const Duration(seconds: 2));
+        }
+      }
+
+      if (token == null || currentUser == null) return;
+
+      await _firestore
+          .collection('users')
+          .doc(currentUser!.uid)
+          .update({'fcmToken': token});
+
+      debugPrint('FCM token kaydedildi.');
+    } catch (e) {
+      debugPrint('FCM token hatası (kritik değil): $e');
+    }
+  }
+
   // Kullanıcı Bilgilerini Getir
   Future<Map<String, dynamic>?> getUserData() async {
     if (currentUser == null) return null;
     final doc = await _firestore.collection('users').doc(currentUser!.uid).get();
     return doc.data();
+  }
+
+  // Yeni kullanıcı profili oluştur (Kayıt sırasında)
+  Future<void> createUserProfile({required String uid, required Map<String, dynamic> data}) async {
+    await _firestore.collection('users').doc(uid).set(data);
+  }
+
+  // Eksik profil bilgilerini tamamla (Sosyal giriş sonrası)
+  Future<void> updateMissingInfo({required String userId, required Map<String, dynamic> data}) async {
+    await _firestore.collection('users').doc(userId).set(data, SetOptions(merge: true));
+  }
+
+  // Kullanıcının Firestore kaydı var mı ve tüm alanları dolu mu kontrol et
+  Future<bool> needsMissingInfo(String uid) async {
+    final doc = await _firestore.collection('users').doc(uid).get();
+    if (!doc.exists) return true;
+    final data = doc.data() as Map<String, dynamic>;
+    return !data.containsKey('city') || !data.containsKey('birthDate');
   }
 
   // GÜNCELLENEN: Profil Bilgilerini ve Fotoğrafı Güncelle
@@ -29,11 +77,15 @@ class ProfileService {
       'surname': surname,
     };
 
-    // Eğer yeni bir resim seçildiyse, onu metne çevirip kaydedelim
+    // Eğer yeni bir resim seçildiyse Firebase Storage'a yükle, URL'yi kaydet
     if (imageFile != null) {
-      List<int> imageBytes = await imageFile.readAsBytes();
-      String base64Image = base64Encode(imageBytes);
-      data['profileImage'] = base64Image; // Veritabanına ekle
+      final storageRef = FirebaseStorage.instance
+          .ref()
+          .child('profile_photos/${currentUser!.uid}.jpg');
+      await storageRef.putFile(imageFile);
+      final downloadUrl = await storageRef.getDownloadURL();
+      data['profileImageUrl'] = downloadUrl;
+      data['profileImage'] = null; // Eski base64 alanını temizle
     }
 
     await _firestore.collection('users').doc(currentUser!.uid).update(data);
@@ -47,7 +99,8 @@ class ProfileService {
     );
     await currentUser!.reauthenticateWithCredential(credential);
     await currentUser!.verifyBeforeUpdateEmail(newEmail);
-    await _firestore.collection('users').doc(currentUser!.uid).update({'email': newEmail});
+    // Firestore'daki email alanı doğrulama e-postası tıklandıktan sonra güncellenebilir.
+    // Şimdilik sadece doğrulama emaili gönderiliyor; Firestore burada güncellenmez.
   }
 
   Future<void> updatePassword(String currentPassword, String newPassword) async {
@@ -90,10 +143,19 @@ class ProfileService {
         }
       }
 
-      // 3. Kullanıcı Ana Dokümanını Sil
+      // 3. Hanede üyeyse çıkar (zombie kayıt kalmasın)
+      final userDoc = await _firestore.collection('users').doc(uid).get();
+      if (userDoc.exists && userDoc.data()!.containsKey('currentHouseholdId')) {
+        final householdId = userDoc.data()!['currentHouseholdId'];
+        await _firestore.collection('households').doc(householdId).update({
+          'members': FieldValue.arrayRemove([uid])
+        });
+      }
+
+      // 4. Kullanıcı Ana Dokümanını Sil
       await _firestore.collection('users').doc(uid).delete();
 
-      // 4. Auth Kaydını Sil (Geri dönüşü yok)
+      // 5. Auth Kaydını Sil (Geri dönüşü yok)
       await currentUser!.delete();
 
     } catch (e) {
@@ -103,55 +165,98 @@ class ProfileService {
 
   // --- KOTA VE PREMİUM YÖNETİMİ ---
 
+  static const _keyIsPremium   = 'usage_is_premium';
+  static const _keyDailyCount  = 'usage_daily_count';
+  static const _keyLastDate    = 'usage_last_date';   // 'yyyy-MM-dd'
+  static const _keyCacheTime   = 'usage_cache_time';  // millisecondsSinceEpoch
+
+  // Önbelleği temizle (premium satın alımı / iptal sonrası çağrılır)
+  Future<void> clearUsageCache() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_keyIsPremium);
+    await prefs.remove(_keyDailyCount);
+    await prefs.remove(_keyLastDate);
+    await prefs.remove(_keyCacheTime);
+  }
+
   // Kullanıcının Premium olup olmadığını ve bugünkü hakkını kontrol et
   Future<Map<String, dynamic>> checkUsageRights() async {
     if (currentUser == null) return {'canGenerate': false, 'needsAd': false, 'isPremium': false};
 
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    final todayStr = '${now.year}-${now.month.toString().padLeft(2,'0')}-${now.day.toString().padLeft(2,'0')}';
+    final cacheTime = prefs.getInt(_keyCacheTime);
+    final cachedDate = prefs.getString(_keyLastDate);
+    final cachedIsPremium = prefs.getBool(_keyIsPremium);
+
+    // Önbellek geçerlilik kontrolü
+    if (cacheTime != null && cachedDate != null && cachedIsPremium != null) {
+      final cacheAge = now.millisecondsSinceEpoch - cacheTime;
+      final maxAge = cachedIsPremium
+          ? const Duration(hours: 24).inMilliseconds   // Premium: 24 saat
+          : const Duration(minutes: 30).inMilliseconds; // Ücretsiz: 30 dakika
+      final sameDayAsCached = cachedDate == todayStr;
+
+      if (cacheAge < maxAge && sameDayAsCached) {
+        // Önbellek geçerli — Firestore'a gitme
+        if (cachedIsPremium) {
+          return {'canGenerate': true, 'needsAd': false, 'isPremium': true};
+        }
+        final dailyCount = prefs.getInt(_keyDailyCount) ?? 0;
+        return dailyCount == 0
+            ? {'canGenerate': true,  'needsAd': false, 'isPremium': false}
+            : {'canGenerate': false, 'needsAd': true,  'isPremium': false};
+      }
+    }
+
+    // Önbellek yok veya süresi dolmuş — Firestore'dan oku
     final doc = await _firestore.collection('users').doc(currentUser!.uid).get();
     final data = doc.data() ?? {};
 
     bool isPremium = data['isPremium'] ?? false;
-    
-    // Eğer Premium ise sınır yok
-    if (isPremium) {
-      return {'canGenerate': true, 'needsAd': false, 'isPremium': true};
-    }
 
-    // Normal Üyelik Kontrolü
     Timestamp? lastDateTs = data['lastRecipeDate'];
     int dailyCount = data['dailyRecipeCount'] ?? 0;
-    
-    DateTime now = DateTime.now();
+
     DateTime lastDate = lastDateTs?.toDate() ?? DateTime(2000);
 
-    // Eğer son istek dünden kalmaysa sayacı sıfırla
+    // Gün değiştiyse sayacı sıfırla
     if (lastDate.year != now.year || lastDate.month != now.month || lastDate.day != now.day) {
       dailyCount = 0;
-      // Veritabanını da sıfırla (Arka planda)
       _firestore.collection('users').doc(currentUser!.uid).update({'dailyRecipeCount': 0});
     }
 
-    if (dailyCount == 0) {
-      // 1. Hak: Ücretsiz
-      return {'canGenerate': true, 'needsAd': false, 'isPremium': false};
-    } else {
-      // 2. ve Sonraki Haklar: Reklam Gerekli
-      return {'canGenerate': false, 'needsAd': true, 'isPremium': false};
+    // Sonucu önbelleğe yaz
+    await prefs.setBool(_keyIsPremium,  isPremium);
+    await prefs.setInt(_keyDailyCount,  dailyCount);
+    await prefs.setString(_keyLastDate, todayStr);
+    await prefs.setInt(_keyCacheTime,   now.millisecondsSinceEpoch);
+
+    if (isPremium) {
+      return {'canGenerate': true, 'needsAd': false, 'isPremium': true};
     }
+    return dailyCount == 0
+        ? {'canGenerate': true,  'needsAd': false, 'isPremium': false}
+        : {'canGenerate': false, 'needsAd': true,  'isPremium': false};
   }
 
   // Tarif üretildikten sonra sayacı artır
-  Future<void> incrementUsage() async {
+  Future<void> incrementUsage({required bool isPremium}) async {
     if (currentUser == null) return;
-    
+
     // Sadece Premium DEĞİLSE artır (Premium'a sayaç tutmaya gerek yok)
-    final doc = await _firestore.collection('users').doc(currentUser!.uid).get();
-    if (doc.data()?['isPremium'] == true) return;
+    if (isPremium) return;
 
     await _firestore.collection('users').doc(currentUser!.uid).update({
       'dailyRecipeCount': FieldValue.increment(1),
       'lastRecipeDate': FieldValue.serverTimestamp(),
     });
+
+    // Önbellekteki sayacı da artır (Firestore ile senkron)
+    final prefs = await SharedPreferences.getInstance();
+    final current = prefs.getInt(_keyDailyCount) ?? 0;
+    await prefs.setInt(_keyDailyCount, current + 1);
   }
 
   // Test için kullanıcıyı Premium yapma fonksiyonu (İleride Satın Alma ekranına bağlanacak)
@@ -163,18 +268,24 @@ class ProfileService {
   // --- ABONELİK YÖNETİMİ ---
 
   // Premium Satın Al (Simülasyon)
+  //
+  // GÜVENLİK UYARISI: Bu metot şu an istemci tarafından (client-side) doğrudan
+  // Firestore'a yazıyor. Üretim ortamında (production) bu kesinlikle yapılmamalıdır!
+  // Bir kullanıcı, ödeme yapmadan bu metodu çağırarak `isPremium: true` yazabilir.
+  //
+  // DOĞRU YÖNTEM: Ödeme doğrulaması ve Firestore güncellemesi yalnızca sunucu
+  // tarafında (Firebase Cloud Function veya kendi backend'iniz) yapılmalı;
+  // istemci yalnızca ödeme isteğini başlatmalıdır.
   Future<void> upgradeToPremium(String planType) async {
     if (currentUser == null) return;
-    
-    // Gerçekte burada Ödeme Servisi devreye girer.
-    // Ödeme başarılıysa veritabanı güncellenir.
-    
+
     await _firestore.collection('users').doc(currentUser!.uid).update({
       'isPremium': true,
       'subscriptionType': planType, // 'monthly' veya 'yearly'
       'subscriptionDate': FieldValue.serverTimestamp(),
       'dailyRecipeCount': 0, // Kısıtlamaları kaldır
     });
+    await clearUsageCache();
   }
 
   // Aboneliği İptal Et
@@ -186,5 +297,6 @@ class ProfileService {
       'subscriptionType': FieldValue.delete(),
       'subscriptionDate': FieldValue.delete(),
     });
+    await clearUsageCache();
   }
 }
