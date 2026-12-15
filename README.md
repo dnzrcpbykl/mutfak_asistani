@@ -69,7 +69,9 @@ flutter pub get
 Uygulamanın çalışması için kendi anahtarlarını eklemen gerekir. Bu dosyalar `.gitignore` içindedir ve repoya **eklenmemelidir**:
 
 1. **Gemini anahtarı:** `lib/secrets.example.dart` dosyasını `lib/secrets.dart` olarak kopyala ve kendi anahtarını yaz.
-2. **Firebase:** Kendi Firebase projenle `flutterfire configure` çalıştır. Bu komut `lib/firebase_options.dart`, `android/app/google-services.json` ve `ios/Runner/GoogleService-Info.plist` dosyalarını oluşturur.
+2. **Hava durumu anahtarı:** Proje kök dizininde bir `.env` dosyası oluştur ve [WeatherAPI](https://www.weatherapi.com/) anahtarını ekle: `WEATHER_API_KEY=anahtarin`
+3. **Firebase:** Kendi Firebase projenle `flutterfire configure` çalıştır. Bu komut `lib/firebase_options.dart`, `android/app/google-services.json` ve `ios/Runner/GoogleService-Info.plist` dosyalarını oluşturur.
+4. **Cloud Functions için Gemini anahtarı:** `firebase functions:secrets:set GEMINI_API_KEY`
 
 Ardından:
 
@@ -97,7 +99,7 @@ firebase deploy --only functions
 
 **Nevale** is an AI-powered kitchen assistant for iOS and Android. Scan a grocery receipt or a barcode to fill your pantry, track expiry dates, get Gemini-powered recipe suggestions based on what you have, follow recipes in a hands-free cooking mode, compare prices across Turkish supermarkets and share a pantry and shopping list with your household.
 
-To run it, copy `lib/secrets.example.dart` to `lib/secrets.dart` with your own Gemini key, run `flutterfire configure` with your own Firebase project, then `flutter pub get` and `flutter run`.
+To run it, copy `lib/secrets.example.dart` to `lib/secrets.dart` with your own Gemini key, add a `.env` file with `WEATHER_API_KEY`, run `flutterfire configure` with your own Firebase project, then `flutter pub get` and `flutter run`.
 
 ## Geliştirici
 
