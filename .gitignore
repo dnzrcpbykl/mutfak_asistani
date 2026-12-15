@@ -48,7 +48,7 @@ app.*.map.json
 android/app/google-services.json
 ios/Runner/GoogleService-Info.plist
 macos/Runner/GoogleService-Info.plist
-lib/firebase_options.dart 
+lib/firebase_options.dart
 
 # === SENİN İÇİN ÖZEL OLARAK EKLEDİKLERİM ===
 /functions/
@@ -87,3 +87,8 @@ Desktop.ini
 lib/secrets.dartopenJdk-25.jdk/
 *.jdk/
 openJdk-25.jdk/
+
+# Yerel çıktılar (kod dökümü ve analiz raporları)
+project_export.txt
+analysis_output.txt
+final_analysis.txt
