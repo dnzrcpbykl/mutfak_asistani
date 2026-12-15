@@ -1,75 +1,55 @@
-# Nevale
+# Mutfak Asistanı  
 
-<img src="docs/gorseller/kapak.png" alt="Nevale. Aşçı şapkalı gülen robot ikonu, fiş tarama ve kiler çizimleriyle yapay zeka destekli mutfak asistanının kapağı." width="100%">
+**Türkiye’nin ilk gerçek yapay zeka destekli mutfak asistanı**  
+Buzdolabındaki malzemeleri söyle ya da market fişini okut, gerisini bize bırak. Akıllı tarif önerileri, fiyat karşılaştırması, alışveriş listesi ve aileyle paylaşım — hepsi tek uygulamada.
 
-Buzdolabında ne olduğunu söyle ya da market fişini okut; Nevale sana tarif önersin, eksikleri alışveriş listene eklesin ve hangi markette daha ucuz olduğunu göstersin.
+<a href="https://github.com/dnzrcpbykl/mutfak_asistani">
+  <img src="assets/icon.png" width="100%" alt="Mutfak Asistanı Logo" />
+</a>
 
-**Android ve iOS · Flutter ve Firebase · Yayın öncesi test aşamasında**
+## Özellikler
 
-## Öne çıkan özellikler
+| Özellik                              | Açıklama                                                                                 |
+|--------------------------------------|------------------------------------------------------------------------------------------|
+| **Fiş & Barkod Okuma**               | Market fişini kamerayla tarat → malzemeler otomatik eklensin!                           |
+| **Buzdolabı Envanteri**              | Evde hangi malzemeler var? Hangi tarihte bitiyor? Hepsini takip et.                     |
+| **AI Tarif Önerisi (Gemini)**        | Elindeki malzemelere + hava durumuna göre en uygun tarifleri anında öneriyoruz.          |
+| **Market Fiyat Karşılaştırması**     | Migros, A101, Şok, Bim… En ucuz nereden alınır? Gösteriyoruz.                            |
+| **Akıllı Alışveriş Listesi**         | Eksik malzemeler otomatik listeye eklenir, markete göre sıralanır.                      |
+| **Aile / Ev Paylaşımı**              | Aynı evdeki herkes aynı buzdolabını ve listeyi görür, gerçek zamanlı güncellenir.       |
+| **Tarif PDF & Yazdır**               | Beğendiğin tarifi PDF yap ya da direkt yazdır.                                           |
+| **Premium & Reklam Destekli**        | Temel özellikler ücretsiz, reklamsız deneyim ve gelişmiş özellikler için Premium.       |
+| **Karanlık Mod & Modern UI**         | Flutter ile hazırlanmış, akıcı animasyonlar ve göz yormayan tasarım.                    |
 
-| Bölüm | İçerik |
-| --- | --- |
-| **Fiş ve barkod** | Market fişini kamerayla tara ya da barkodu okut; ürünler kilere eklenir, okunan adları eklemeden önce düzeltebilirsin |
-| **Kiler takibi** | Evdeki malzemeler ve son kullanma tarihleri; tarihi yaklaşanlar için her sabah bildirim |
-| **Yapay zeka tarifleri** | Elindeki malzemelere ve hava durumuna göre Gemini ile tarif önerisi |
-| **Pişirme modu** | Tarifi adım adım, ekran kapanmadan ve sesli okumayla takip etme |
-| **Market fiyatları** | Migros, A101, ŞOK, BİM, CarrefourSA ve Tarım Kredi fiyat karşılaştırması |
-| **Alışveriş listesi** | Eksik malzemeler listeye kendiliğinden eklenir |
-| **Hane paylaşımı** | Aynı evdekiler davet koduyla katılır; kiler ve liste herkes için anlık güncellenir |
-| **Tarif PDF'i ve istatistikler** | Tarifi PDF yapma ya da yazdırma, mutfak kullanımını grafiklerle görme |
-| **Premium** | Temel özellikler ücretsiz ve reklam destekli; Premium ile reklamsız kullanım |
+## Ekran Görüntüleri
 
-Açık ve koyu tema desteklenir. Giriş e-posta, Google, Apple ve Facebook hesaplarıyla yapılabilir.
+<img src="assets/onboarding2.png" width="32%" />
 
-## Nasıl çalışır
+*(Daha fazla ekran görüntüsü yakında eklenecek)*
 
-```mermaid
-flowchart LR
-    APP[Flutter uygulaması] -- fiş fotoğrafı, malzemeler --> GEM[Gemini API]
-    APP <--> FS[(Firestore<br/>kiler · liste · hane)]
-    CF[Cloud Functions] -- haftalık fiyat güncellemesi --> FS
-    CF -- her sabah SKT bildirimi --> FCM[Cloud Messaging]
-    FCM --> APP
-```
+## Teknolojiler
 
-<details>
-<summary><b>Geliştirme</b></summary>
+- **Flutter** – Tek kodla iOS, Android, Web, Windows, macOS, Linux  
+- **Firebase** – Auth, Firestore, Cloud Functions  
+- **Google Gemini API** – Yapay zeka tarif önerileri  
+- **Google ML Kit** – Fiş ve metin tanıma (OCR)  
+- **Google Mobile Ads** – Monetizasyon  
+- **Provider** – State management  
 
-<br>
-
-**Teknolojiler:** Flutter (Dart SDK `^3.10.0`), Provider, Firebase (Auth, Firestore, Storage, Cloud Functions, Cloud Messaging, Crashlytics), Google Gemini API, mobile_scanner, Google Mobile Ads, Microsoft Clarity
+## Kurulum & Geliştirme
 
 ```bash
+# Repo'yu klonla
 git clone https://github.com/dnzrcpbykl/mutfak_asistani.git
 cd mutfak_asistani
+
+# Bağımlılıkları yükle
 flutter pub get
-```
 
-Çalıştırmadan önce kendi anahtarlarını ekle. Bu dosyalar `.gitignore` içindedir ve repoya **eklenmemelidir**:
+# Anahtarları ekle (bu dosyalar .gitignore içinde, repoya eklenmez)
+cp lib/secrets.example.dart lib/secrets.dart   # Gemini anahtarını yaz
+echo "WEATHER_API_KEY=anahtarin" > .env          # WeatherAPI anahtarı
+flutterfire configure                          # Firebase yapılandırması
 
-1. `lib/secrets.example.dart` dosyasını `lib/secrets.dart` olarak kopyala ve Gemini anahtarını yaz.
-2. Kök dizinde `.env` dosyası oluştur: `WEATHER_API_KEY=anahtarin` ([WeatherAPI](https://www.weatherapi.com/))
-3. Kendi Firebase projenle `flutterfire configure` çalıştır.
-4. Cloud Functions için: `firebase functions:secrets:set GEMINI_API_KEY`
-
-```bash
+# Çalıştır
 flutter run
-
-# Cloud Functions
-cd functions && npm install && firebase deploy --only functions
-```
-
-| Fonksiyon | Görevi |
-| --- | --- |
-| `marketFiyatGuncelleyiciV2` | Market fiyatlarını zamanlanmış olarak günceller |
-| `urunSayisiGetir` | Ürün sayısını döndüren HTTP ucu |
-| `dailyExpiryCheck` | Her sabah son kullanma tarihi yaklaşan ürünler için bildirim gönderir |
-
-</details>
-
----
-
-<sub>**English** · Nevale is an AI-powered kitchen assistant for iOS and Android. Scan a grocery receipt or barcode to fill your pantry, track expiry dates, get Gemini-powered recipe ideas from what you have, cook hands-free, compare prices across Turkish supermarkets and share your pantry with your household.</sub>
-
-<sub>Geliştirici: [Namo Yazılım](https://github.com/dnzrcpbykl) · recep.baykal@yahoo.com</sub>
