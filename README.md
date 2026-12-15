@@ -1,54 +1,104 @@
-# Mutfak Asistanı  
+# Nevale
 
-**Türkiye’nin ilk gerçek yapay zeka destekli mutfak asistanı**  
-Buzdolabındaki malzemeleri söyle ya da market fişini okut, gerisini bize bırak. Akıllı tarif önerileri, fiyat karşılaştırması, alışveriş listesi ve aileyle paylaşım — hepsi tek uygulamada.
+**Yapay zeka destekli mutfak asistanı**
+Buzdolabında ne olduğunu söyle ya da market fişini okut; Nevale sana tarif önersin, eksikleri alışveriş listene eklesin ve hangi markette daha ucuz olduğunu göstersin.
 
-<a href="https://github.com/dnzrcpbykl/mutfak_asistani">
-  <img src="assets/icon.png" width="100%" alt="Mutfak Asistanı Logo" />
-</a>
+*An AI-powered kitchen assistant for iOS and Android, built with Flutter and Firebase. — English summary below.*
+
+<img src="assets/icon.png" width="120" alt="Nevale ikonu" />
+
+## Ekran görüntüleri
+
+<p>
+  <img src="assets/onboarding1.png" width="30%" />
+  <img src="assets/onboarding2.png" width="30%" />
+  <img src="assets/onboarding3.png" width="30%" />
+</p>
 
 ## Özellikler
 
-| Özellik                              | Açıklama                                                                                 |
-|--------------------------------------|------------------------------------------------------------------------------------------|
-| **Fiş & Barkod Okuma**               | Market fişini kamerayla tarat → malzemeler otomatik eklensin!                           |
-| **Buzdolabı Envanteri**              | Evde hangi malzemeler var? Hangi tarihte bitiyor? Hepsini takip et.                     |
-| **AI Tarif Önerisi (Gemini)**        | Elindeki malzemelere + hava durumuna göre en uygun tarifleri anında öneriyoruz.          |
-| **Market Fiyat Karşılaştırması**     | Migros, A101, Şok, Bim… En ucuz nereden alınır? Gösteriyoruz.                            |
-| **Akıllı Alışveriş Listesi**         | Eksik malzemeler otomatik listeye eklenir, markete göre sıralanır.                      |
-| **Aile / Ev Paylaşımı**              | Aynı evdeki herkes aynı buzdolabını ve listeyi görür, gerçek zamanlı güncellenir.       |
-| **Tarif PDF & Yazdır**               | Beğendiğin tarifi PDF yap ya da direkt yazdır.                                           |
-| **Premium & Reklam Destekli**        | Temel özellikler ücretsiz, reklamsız deneyim ve gelişmiş özellikler için Premium.       |
-| **Karanlık Mod & Modern UI**         | Flutter ile hazırlanmış, akıcı animasyonlar ve göz yormayan tasarım.                    |
-
-## Ekran Görüntüleri
-
-<img src="assets/onboarding2.png" width="32%" />
-
-*(Daha fazla ekran görüntüsü yakında eklenecek)*
+| Özellik | Açıklama |
+|---|---|
+| **Fiş ve barkod okuma** | Market fişini kamerayla tara ya da barkodu okut, ürünler kilere otomatik eklensin. Okunan ürün adlarını eklemeden önce düzeltebilirsin. |
+| **Kiler takibi** | Evdeki malzemeleri ve son kullanma tarihlerini takip et. Tarihi yaklaşan ürünler için günlük bildirim al. |
+| **Yapay zeka tarif önerisi** | Elindeki malzemelere ve hava durumuna göre Gemini ile tarif önerisi. |
+| **Pişirme modu** | Tarifi adım adım, ekran kapanmadan ve sesli okumayla takip et. |
+| **Market fiyat karşılaştırması** | Migros, A101, ŞOK, BİM, CarrefourSA ve Tarım Kredi fiyatlarını karşılaştır. |
+| **Akıllı alışveriş listesi** | Eksik malzemeler listeye eklenir. |
+| **Hane paylaşımı** | Aynı evdekiler davet koduyla katılır; kiler ve liste herkes için anlık güncellenir. |
+| **Tarif PDF ve yazdırma** | Beğendiğin tarifi PDF olarak kaydet ya da yazdır. |
+| **İstatistikler** | Mutfak kullanımını grafiklerle gör. |
+| **Premium** | Temel özellikler ücretsiz ve reklam destekli; Premium ile reklamsız kullanım. |
+| **Karanlık mod** | Açık ve koyu tema desteği. |
 
 ## Teknolojiler
 
-- **Flutter** – Tek kodla iOS, Android, Web, Windows, macOS, Linux  
-- **Firebase** – Auth, Firestore, Cloud Functions  
-- **Google Gemini API** – Yapay zeka tarif önerileri  
-- **Google ML Kit** – Fiş ve metin tanıma (OCR)  
-- **Google Mobile Ads** – Monetizasyon  
-- **Provider** – State management  
+- **Flutter** (Dart SDK `^3.10.0`) ve **Provider**
+- **Firebase:** Authentication (e-posta, Google, Apple, Facebook), Firestore, Storage, Cloud Functions, Cloud Messaging, Crashlytics
+- **Google Gemini API:** fiş okuma ve tarif önerisi
+- **Google ML Kit / mobile_scanner:** barkod okuma
+- **Google Mobile Ads**, **Microsoft Clarity**
+- `pdf` ve `printing`, `flutter_tts`, `geolocator`, `fl_chart`
 
-## Kurulum & Geliştirme
+## Proje yapısı
+
+```
+lib/
+├── core/            # Modeller, tema, yardımcı servisler, ortak widget'lar
+└── features/
+    ├── auth/        # Giriş ve gizlilik
+    ├── home/        # Ana ekran, hava durumu
+    ├── market/      # Market fiyatları
+    ├── ocr/         # Fiş okuma (Gemini)
+    ├── onboarding/
+    ├── pantry/      # Kiler ve barkod
+    ├── profile/     # Profil, hane, premium, ayarlar, istatistikler
+    ├── recipes/     # Tarif önerisi ve pişirme modu
+    └── shopping_list/
+functions/           # Firebase Cloud Functions (market fiyatı güncelleme, SKT bildirimi)
+```
+
+## Kurulum
 
 ```bash
-# Repo'yu klonla
 git clone https://github.com/dnzrcpbykl/mutfak_asistani.git
 cd mutfak_asistani
-
-# Bağımlılıkları yükle
 flutter pub get
+```
 
-# .env dosyasını oluştur (örnek: .env.example var ise)
-cp .env.example .env
-# Firebase, Gemini ve AdMob anahtarlarını ekle
+Uygulamanın çalışması için kendi anahtarlarını eklemen gerekir. Bu dosyalar `.gitignore` içindedir ve repoya **eklenmemelidir**:
 
-# Çalıştır
+1. **Gemini anahtarı:** `lib/secrets.example.dart` dosyasını `lib/secrets.dart` olarak kopyala ve kendi anahtarını yaz.
+2. **Firebase:** Kendi Firebase projenle `flutterfire configure` çalıştır. Bu komut `lib/firebase_options.dart`, `android/app/google-services.json` ve `ios/Runner/GoogleService-Info.plist` dosyalarını oluşturur.
+
+Ardından:
+
+```bash
 flutter run
+```
+
+### Cloud Functions
+
+```bash
+cd functions
+npm install
+firebase deploy --only functions
+```
+
+| Fonksiyon | Görevi |
+|---|---|
+| `marketFiyatGuncelleyiciV2` | Market fiyatlarını zamanlanmış olarak günceller |
+| `urunSayisiGetir` | Ürün sayısını döndüren HTTP ucu |
+| `dailyExpiryCheck` | Her sabah son kullanma tarihi yaklaşan ürünler için bildirim gönderir |
+
+---
+
+## English
+
+**Nevale** is an AI-powered kitchen assistant for iOS and Android. Scan a grocery receipt or a barcode to fill your pantry, track expiry dates, get Gemini-powered recipe suggestions based on what you have, follow recipes in a hands-free cooking mode, compare prices across Turkish supermarkets and share a pantry and shopping list with your household.
+
+To run it, copy `lib/secrets.example.dart` to `lib/secrets.dart` with your own Gemini key, run `flutterfire configure` with your own Firebase project, then `flutter pub get` and `flutter run`.
+
+## Geliştirici
+
+[Namo Yazılım](https://github.com/dnzrcpbykl) · recep.baykal@yahoo.com
